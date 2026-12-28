@@ -2,6 +2,12 @@
 -- Keep the translucent sidebars blurred without blurring their outer shadows.
 hl.layer_rule({ match = { namespace = "quickshell:sidebar(Left|Right)" }, blur = true, ignore_alpha = 0.45 })
 
+-- Lune web apps
+hl.window_rule({ match = { class = "^brave-music[.]youtube[.]com__-Default$" }, rounding = 24, border_size = 2, border_color = "rgba(ff9bc7ee) rgba(ff9bc755)" })
+hl.window_rule({ match = { class = "^brave-www[.]youtube[.]com__-Default$" }, rounding = 24, border_size = 2, border_color = "rgba(b5afffee) rgba(83e5d6dd) 45deg" })
+hl.window_rule({ match = { class = "^brave-gemini[.]google[.]com__-Default$" }, rounding = 24, border_size = 2, border_color = "rgba(bca4ffee) rgba(bca4ff55)" })
+hl.window_rule({ match = { class = "^brave-chatgpt[.]com__-Default$" }, rounding = 24, border_size = 2, border_color = "rgba(71dfc5ee) rgba(71dfc555)" })
+
 -- Keep Kitty tiled and ignore requests to start maximized or fullscreen.
 hl.window_rule({ match = { class = "^kitty$" }, tile = true, suppress_event = "maximize fullscreen" })
 
@@ -16,8 +22,11 @@ hl.window_rule({
     border_color = "rgba(c2c1ffff) rgba(f5b2e0ff) 45deg rgba(c2c1ff66)",
     opacity = "0.98 0.94",
 })
+hl.window_rule({match = {class = "^download-panel$"}, float = true, center = true, size = {"620", "460"}, rounding = 22})
 
 hl.window_rule({ match = { class = "^[Ss]potify$" }, workspace = "special:special silent" })
+
+
 -- BitChord shares the music scratchpad.
 hl.window_rule({
     match = { class = "(?i)^(@bitchord/desktop|bitchord|bitchord-desktop)$" },

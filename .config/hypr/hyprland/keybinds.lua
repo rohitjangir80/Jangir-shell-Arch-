@@ -4,21 +4,22 @@ if is_file_exists(HOME .. "/.config/hypr/custom/variables.lua") then
 	require("custom.variables")
 end
 
-
 local qsScripts = "$HOME/.config/quickshell/$qsConfig/scripts"
 local hyprScripts = "$HOME/.config/hypr/hyprland/scripts"
 local qsIpcCall = "qs -c $qsConfig ipc call"
-hl.bind("SUPER + D", hl.dsp.exec_cmd("qs -c jangir-Shell ipc call search toggle"), { description = "Shell: App launcher" })
-local qsIsAlive = qsIpcCall .. " TEST_ALIVE"
+hl.bind(
+	"SUPER + D",
+	hl.dsp.exec_cmd("qs -c jangir-Shell ipc call search toggle"),
+	{ description = "Shell: App launcher" }
+)
+local qsIsAlive = "qs -c $qsConfig ipc show >/dev/null 2>&1"
 
 hl.bind("SUPER + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"), { description = "Shell: Toggle overview" })
-
 
 hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
 hl.bind("ALT + S", hl.dsp.exec_cmd("brave --app=https://chatgpt.com"), { description = "App: ChatGPT" })
 hl.bind("ALT + A", hl.dsp.exec_cmd("brave --app=https://gemini.google.com"), { description = "App: Gemini" })
 hl.bind("ALT + Z", hl.dsp.exec_cmd("brave --app=https://youtube.com"), { description = "App: YouTube" })
-hl.bind("ALT + X", hl.dsp.exec_cmd("whatsie"), { description = "App: whatsapp" })
 hl.bind("ALT + C", hl.dsp.exec_cmd("brave --app=https://music.youtube.com"), { description = "App: YouTube Music" })
 --hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 --hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
@@ -27,17 +28,16 @@ hl.bind("ALT + C", hl.dsp.exec_cmd("brave --app=https://music.youtube.com"), { d
 --hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"),
 --  { ignore_mods = true, transparent = true, release = true })
 -- whatsapp
+hl.bind("ALT + X", hl.dsp.exec_cmd("$HOME/.local/bin/whatsapp-web"), { description = "App: WhatsApp Web" })
 -- Toggle or launch Qalculate with Fn + Numpad Ente
 hl.bind("SUPER + V", hl.dsp.global("quickshell:overviewClipboardToggle"))
-hl.bind("SUPER + Period", hl.dsp.global("quickshell:overviewEmojiToggle"))
 hl.bind("SUPER + A", hl.dsp.global("quickshell:sidebarLeftToggle"), { description = "Shell: Toggle left sidebar" })
 hl.bind("SUPER + ALT + A", hl.dsp.global("quickshell:sidebarLeftToggleDetach"))
-hl.bind("SUPER +SHIFT+ B", hl.dsp.global("quickshell:sidebarLeftToggle"))
 hl.bind("SUPER + Period", hl.dsp.global("quickshell:overviewEmojiToggle"))
 hl.bind("ALT + R", hl.dsp.exec_cmd("pkill -x qalculate-gtk || qalculate-gtk"), { description = "App: Qalculate" })
 hl.bind("SUPER + O", hl.dsp.global("quickshell:sidebarLeftToggle"))
 hl.bind("SUPER + N", hl.dsp.global("quickshell:sidebarRightToggle"), { description = "Shell: Toggle island controls" })
-hl.bind("SUPER + Slash", hl.dsp.global("quickshell:cheatsheetToggle"), { description = "Shell: Toggle cheatsheet" })
+hl.bind("SUPER + Slash", hl.dsp.exec_cmd("$HOME/.config/hypr/custom/scripts/shortcut-list"), { description = "Shell: Toggle cheatsheet" })
 hl.bind("SUPER + K", hl.dsp.global("quickshell:oskToggle"), { description = "Shell: Toggle on-screen keyboard" })
 hl.bind("SUPER + M", hl.dsp.global("quickshell:mediaControlsToggle"), { description = "Shell: Toggle media controls" })
 hl.bind("SUPER + G", hl.dsp.global("quickshell:overlayToggle"), { description = "Shell: Toggle widget overlay" })
@@ -46,7 +46,7 @@ hl.bind(
 	hl.dsp.global("quickshell:sessionToggle"),
 	{ description = "Shell: Toggle session menu" }
 )
-hl.bind("SUPER + J", hl.dsp.global("quickshell:barToggle"), { description = "Shell: Toggle bar" })
+hl.bind("SUPER + J", hl.dsp.exec_cmd(qsIpcCall .. " desktop toggleBar"), { description = "Shell: Toggle bar" })
 hl.bind("CTRL + ALT + Delete", hl.dsp.exec_cmd(qsIsAlive .. " || pkill wlogout || wlogout -p layer-shell"))
 hl.bind("SHIFT + SUPER + ALT + Slash", hl.dsp.exec_cmd("qs -p $HOME/.config/quickshell/$qsConfig/welcome.qml"))
 
@@ -83,16 +83,16 @@ hl.bind(
 )
 hl.bind(
 	"CTRL + SUPER + SHIFT + D",
-	hl.dsp.global("quickshell:toggleLightDark"),
+	hl.dsp.exec_cmd(qsIpcCall .. " desktop toggleTheme"),
 	{ description = "Shell: Toggle light/dark mode" }
 )
 hl.bind("CTRL + SUPER + T", hl.dsp.exec_cmd(qsIsAlive .. " || " .. qsScripts .. "/colors/switchwall.sh"))
 hl.bind(
 	"CTRL + SUPER + R",
-	hl.dsp.exec_cmd("killall ydotool qs quickshell; qs -c $qsConfig &"),
+	hl.dsp.exec_cmd("qs -c $qsConfig kill; qs -n -d -c $qsConfig"),
 	{ description = "Shell: Restart widgets" }
 )
-hl.bind("CTRL + SUPER + P", hl.dsp.global("quickshell:panelFamilyCycle"), { description = "Shell: Cycle panel family" })
+hl.bind("CTRL + SUPER + P", hl.dsp.exec_cmd(qsIpcCall .. " settings toggle"), { description = "Shell: Toggle settings" })
 
 --##! Utilities
 --# Screenshot, Record, OCR, Color picker, Clipboard history
@@ -129,8 +129,7 @@ hl.bind(
 hl.bind(
 	"SUPER + SHIFT + X",
 	hl.dsp.exec_cmd(
-		qsIsAlive
-			.. " || pidof slurp || grim -g \"$(slurp $SLURP_ARGS)\" \"/tmp/ocr_image.png\" && tesseract \"/tmp/ocr_image.png\" stdout -l $(tesseract --list-langs | awk 'NR>1{print $1}' | tr '\\\\n' '+' | sed 's/\\\\+$/\\\\n/') | wl-copy && rm \"/tmp/ocr_image.png\""
+		qsIsAlive .. " || pidof slurp || (region=$(slurp $SLURP_ARGS) && grim -g \"$region\" - | tesseract stdin stdout -l \"$(tesseract --list-langs | tail -n +2 | grep -vx osd | paste -sd+ -)\" | wl-copy)"
 	)
 )
 --# Color picker
@@ -362,17 +361,11 @@ hl.bind("CTRL + SUPER + S", hl.dsp.workspace.toggle_special("special"))
 --##! Workspace
 --# Switching
 --#/# bind = SUPER, Hash,, -- Focus workspace -- (1, 2, 3,...)
+-- Bind each physical number key once so back-and-forth cannot undo the switch.
 for i = 1, 10 do
-	hl.bind("SUPER + " .. (i % 10), function()
+	hl.bind("SUPER + code:" .. (9 + i), function()
 		hl.dispatch(hl.dsp.focus({ workspace = workspace_in_group(i) }))
 	end, { description = "Workspace: Focus " .. i })
-end
---# We also use raw keycodes because some keyboard layouts register number keys as different chars. The codes can be verified with `wev`
-for i = 1, 10 do
-	local numberkey = { 10, 11, 12, 13, 14, 15, 16, 17, 18, 19 }
-	hl.bind("SUPER + code:" .. numberkey[i], function()
-		hl.dispatch(hl.dsp.focus({ workspace = workspace_in_group(i) }))
-	end)
 end
 --# keypad numbers
 for i = 1, 10 do
@@ -470,12 +463,6 @@ hl.bind(
 ) -- Sleep
 -- hl.bind("switch:on:Lid Switch", hl.dsp.exec_cmd("systemctl suspend || loginctl suspend"), {locked = true} ) -- # [hidden] Suspend when laptop lid is closed, uncomment if for whatever reason it's not the default behavior
 
-hl.bind(
-	"CTRL + ALT + Delete",
-	hl.dsp.exec_cmd("systemctl poweroff || loginctl poweroff"),
-	{ description = "Session: Shut down" }
-) -- # [hidden] Power off
-
 --##! Apps
 --##! Apps
 --hl.bind("SUPER + B", hl.dsp.exec_cmd(brave), { description = "App: brave" })
@@ -489,7 +476,11 @@ hl.bind("SUPER + C", hl.dsp.exec_cmd(codeEditor), { description = "App: Code edi
 hl.bind("CTRL + SUPER + SHIFT + ALT + W", hl.dsp.exec_cmd(officeSoftware), { description = "App: Office software" })
 hl.bind("SUPER + X", hl.dsp.exec_cmd(textEditor), { description = "App: Text editor" })
 hl.bind("CTRL + SUPER + V", hl.dsp.exec_cmd(volumeMixer), { description = "App: Volume mixer" })
-hl.bind("SUPER + I", hl.dsp.exec_cmd("$HOME/.config/hypr/custom/scripts/toggle-settings"), { description = "Shell: Toggle Settings" })
+hl.bind(
+	"SUPER + I",
+	hl.dsp.exec_cmd("$HOME/.config/hypr/custom/scripts/toggle-settings"),
+	{ description = "Shell: Toggle Settings" }
+)
 hl.bind("CTRL + SHIFT + Escape", hl.dsp.exec_cmd(taskManager), { description = "App: Task manager" })
 
 --# Cursed stuff

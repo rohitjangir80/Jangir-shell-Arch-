@@ -29,7 +29,8 @@ Scope {
         return filterDuplicatePlayers(filtered)
     }
     readonly property real osdWidth: Appearance.sizes.osdWidth
-    readonly property real widgetWidth: Appearance.sizes.mediaControlsWidth
+    readonly property bool mini: savedPosition.compact && meaningfulPlayers.length > 0
+    readonly property real widgetWidth: mini ? 322 : Appearance.sizes.mediaControlsWidth
     readonly property real widgetHeight: Appearance.sizes.mediaControlsHeight
     property real popupRounding: Appearance.rounding.screenRounding - Appearance.sizes.hyprlandGapsOut + 1
 
@@ -85,7 +86,8 @@ Scope {
 
     Settings {
         id: savedPosition
-        location: "file://" + Quickshell.env("HOME") + "/.local/share/jangir-media.ini"
+        location: "file://" + Quickshell.env("HOME") + "/.config/jangir-media/position.ini"
+        property bool compact: true
         property real horizontal: -1
         property real vertical: -1
     }
@@ -158,7 +160,7 @@ Scope {
             readonly property real maxY: panelWindow.screen.height - reserved[3] - inset - playerColumnLayout.implicitHeight + cardMargin
 
             mask: Region {
-                item: root.meaningfulPlayers.length === 1 && playerColumnLayout.firstCard ? playerColumnLayout.firstCard : playerColumnLayout
+                item: !root.mini && root.meaningfulPlayers.length === 1 && playerColumnLayout.firstCard ? playerColumnLayout.firstCard : playerColumnLayout
             }
 
             Component.onCompleted: {
@@ -210,11 +212,22 @@ Scope {
                         player: modelData
                         visualizerPoints: GlobalStates.visualizerPoints  
                         implicitWidth: root.widgetWidth
-                        implicitHeight: targetHeight
+                        implicitHeight: root.mini ? miniPlayer.implicitHeight : targetHeight
                         designHeight: targetHeight
                         radius: 26
                         floatingPanel: true
+                        VinylPlayer {
+                            id: miniPlayer
+                            anchors.fill: parent
+                            visible: root.mini
+                            player: playerDelegate.modelData
+                            artwork: playerDelegate.displayedArtFilePath
+                            placement: savedPosition
+                            deck: playerColumnLayout
+                        }
+                        hideCard: root.mini
                         MediaGrip {
+                            onSwitchMode: savedPosition.compact = true
                             parent: playerDelegate.cardItem
                             placement: savedPosition; deck: playerColumnLayout
                         }

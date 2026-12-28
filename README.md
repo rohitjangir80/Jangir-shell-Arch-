@@ -148,7 +148,9 @@ Based on [end-4's dots-hyprland](https://github.com/end-4/dots-hyprland) and [Qu
 
 Press **Super + Shift + M** to open Cinejoy in a floating Brave app window or focus it again. This requires the `brave` executable. **Super + Ctrl + M** toggles speaker mute.
 
-Press **Super + M** and drag the gradient handle above the player. Double-click the handle to restore the bar position. QuickShell saves the location in `~/.local/share/jangir-media.ini`.
+Press **Super + M** to show the vinyl player. Drag the track title to move it, double-click to reset, or right-click to switch to full controls. Right-click the full player's handle to return. Click the lyrics icon for synced lyrics when available. Position and display mode are saved in `~/.config/jangir-media/position.ini`.
+
+**Super + /** lists named shortcuts. **Super + J** toggles the island, **Ctrl + Super + P** opens settings, and **Ctrl + Alt + Delete** opens the session menu. **Super + Shift + B** selects the previous track. Use **Super + A** or **Super + O** for the left sidebar. **Super + Alt + B** opens battery usage. **Alt + X** launches WhatsApp Web in Brave.
 
 ### Optional BitChord theme
 

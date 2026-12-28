@@ -18,11 +18,21 @@ import Quickshell.Hyprland
 ShellRoot {
     id: root
 
+    property bool islandVisible: true
+    IpcHandler {
+        target: "desktop"
+        function toggleBar(): void { root.islandVisible = !root.islandVisible }
+        function toggleTheme(): void {
+            Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode",
+                Appearance.m3colors.darkmode ? "light" : "dark", "--noswitch"])
+        }
+    }
+
     ReloadPopup {}
     AppLauncher {}
 
     LazyLoader {
-        active: Config.ready && (Config.options.island.enabled || GlobalStates.sidebarRightOpen)
+        active: Config.ready && ((root.islandVisible && Config.options.island.enabled) || GlobalStates.sidebarRightOpen)
         component: IslandPanel {}
     }
 

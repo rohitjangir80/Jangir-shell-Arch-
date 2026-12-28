@@ -3,10 +3,14 @@ import QtQuick
 MouseArea {
     required property var placement
     required property Item deck
+    property bool compact: false
+    signal switchMode()
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: mouse => { if (mouse.button === Qt.RightButton) switchMode() }
     anchors.top: parent.top
-    anchors.horizontalCenter: parent.horizontalCenter
-    width: parent.width - 32
-    height: 28
+    anchors.right: parent.right
+    width: parent.width - (compact ? 104 : 0)
+    height: compact ? parent.height : 28
     z: 10
     hoverEnabled: true
     cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -16,7 +20,7 @@ MouseArea {
         start = Qt.point(pos.x - deck.x, pos.y - deck.y)
     }
     onPositionChanged: mouse => {
-        if (!pressed) return
+        if (!(pressedButtons & Qt.LeftButton)) return
         const pos = mapToItem(deck.parent, mouse.x, mouse.y)
         deck.place(pos.x - start.x, pos.y - start.y)
     }
@@ -27,6 +31,7 @@ MouseArea {
         placement.sync()
     }
     Rectangle {
+        visible: !parent.compact
         anchors.centerIn: parent
         radius: 3
         width: parent.containsMouse ? 68 : 44

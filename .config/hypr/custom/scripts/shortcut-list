@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+set -eu
+hyprctl -j binds | jq -r '
+  def mods($mask): [[64,"Super"],[4,"Ctrl"],[8,"Alt"],[1,"Shift"]]
+    | map(select(($mask / .[0] | floor) % 2 == 1) | .[1]);
+  [.[] | select((.description // "") != "") |
+    ((mods(.modmask) + [if .key != "" then .key else "code:\(.keycode)" end]) | join(" + ")) + "    " + .description]
+  | unique[]' | fuzzel --dmenu --width=86 --prompt="Shortcuts  " >/dev/null

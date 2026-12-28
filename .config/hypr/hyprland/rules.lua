@@ -172,3 +172,11 @@ hl.layer_rule({ match = { namespace = "quickshell:wTaskView" }, no_anim = true})
 
 -- Launchers need to be FAST
 hl.layer_rule({ match = { namespace = "gtk4-layer-shell" }, no_anim = true})
+
+hl.window_rule({
+    match = { class = "^brave-web[.]whatsapp[.]com__-Default$" },
+    float = true, center = true,
+    size = {"(monitor_w*0.74)", "(monitor_h*0.82)"},
+    rounding = 22, border_size = 2,
+    border_color = "rgb(39C99B) rgb(77B9CF) 45deg",
+})

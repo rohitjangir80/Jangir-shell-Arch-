@@ -1,0 +1,14 @@
+#!/bin/bash
+exec 9>"$XDG_RUNTIME_DIR/whatsapp-web.lock"
+flock -n 9 || exit 0
+visible() {
+    hyprctl clients -j | jq -e 'any(.[]; .class=="brave-web.whatsapp.com__-Default")' >/dev/null
+}
+if visible; then
+    exec hyprctl dispatch 'hl.dsp.focus({window="class:^brave-web[.]whatsapp[.]com__-Default$"})'
+fi
+/usr/bin/brave --profile-directory=Default --app=https://web.whatsapp.com/ 9>&- >/dev/null 2>&1 &
+for i in {1..40}; do
+    sleep .15
+    visible && exit 0
+done

@@ -107,7 +107,7 @@ def install(deps):
                 done.append(name)
                 manifest.write_text(json.dumps(done))
                 move(stage / name, target)
-            for name in ['.local/share/screentime', 'Pictures/Wallpapers', 'Videos']:
+            for name in ['.config/jangir-media', '.local/share/battery-work', '.local/share/screentime', 'Pictures/Wallpapers', 'Videos']:
                 (home / name).mkdir(parents=True, exist_ok=True)
         except BaseException:
             restore(folder)

@@ -24,16 +24,21 @@ Singleton {
 
     Process {
         id: checkConflictsProc
-        command: ["bash", "-c", `echo "$(pidof kded6);$(pidof mako dunst)"`]
+        // KDE services can run alongside QuickShell when they do not own the tray.
+        command: ["bash", "-c", `
+            tray=$(busctl --user --no-pager --no-legend list |
+                awk '$1 == "org.kde.StatusNotifierWatcher" && $3 == "kded6" {print $2}')
+            echo "$tray;$(pidof mako dunst)"
+        `]
         stdout: StdioCollector {
             onStreamFinished: {
                 const output = this.text;
-                const conflictingTrays = output.split(";")[0].trim().length > 0;
+                const trayPid = output.split(";")[0].trim();
                 const conflictingNotifications = output.split(";")[1].trim().length > 0;
                 var openDialog = false;
-                if (conflictingTrays) {
+                if (/^[1-9][0-9]*$/.test(trayPid)) {
                     if (!Config.options.conflictKiller.autoKillTrays) openDialog = true;
-                    else Quickshell.execDetached(["killall", "kded6"])
+                    else Quickshell.execDetached(["kill", "-TERM", trayPid])
                 }
                 if (conflictingNotifications) {
                     if (!Config.options.conflictKiller.autoKillNotificationDaemons) openDialog = true;

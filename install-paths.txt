@@ -32,3 +32,6 @@
 .local/share/applications/cinejoy-panel.desktop
 .local/share/icons/cinejoy-panel.svg
 .local/share/applications/local.jangir.Downloads.desktop
+.config/quickshell/battery-work
+.local/bin/battery-panel
+.local/bin/whatsapp-web

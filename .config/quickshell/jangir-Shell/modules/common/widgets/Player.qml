@@ -28,6 +28,7 @@ Item {
     property real maxVisualizerValue: 1000
     property int visualizerSmoothing: 2
     property real radius
+    property bool hideCard: false
     property bool floatingPanel: false
     property bool allowLyrics: true
     property bool animateResize: false
@@ -135,11 +136,13 @@ Item {
     }
 
     StyledRectangularShadow {
+        visible: !root.hideCard
         target: background
     }
 
     Rectangle {
         id: background
+        visible: !root.hideCard
         anchors {
             left: parent.left
             right: parent.right
