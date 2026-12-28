@@ -9,7 +9,12 @@ layout(std140, binding=0) uniform buf {
     float fade;
     vec2 resolution;
     float bandCount;
+#if defined(FIREFLIES) || defined(SPARKS) || defined(BOKEH) || defined(STARDUST)
+#define PARTICLES
+    float particleFade;
+#else
     float hasCover;
+#endif
     vec4 color1, color2, color3;
     vec4 b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12;
     vec4 p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12;
@@ -40,7 +45,7 @@ float spectrum(float x, bool peak) {
     return dot(w, vec4(sampleBand(i-1, peak), sampleBand(i, peak), sampleBand(i+1, peak), sampleBand(i+2, peak))) / 6.0;
 }
 
-// Compile one variant per effect with qsb --qt6 -D SILK, SKYLINE, TIDE or FIREFLIES.
+// Compile one variant per effect with qsb --qt6 -D SILK, SKYLINE, TIDE, FIREFLIES, SPARKS, BOKEH, STARDUST, VEIL, GRID or ECLIPSE.
 float hash(float v) { return fract(sin(v*91.27+17.13)*12983.31); }
 void main() {
     float x = qt_TexCoord0.x;
@@ -55,7 +60,50 @@ void main() {
     vec3 b = mix(u.color3.rgb,u.color1.rgb,0.5+0.5*sin(9.*x+t*0.55));
     vec3 rgb = vec3(0.);
     float alpha = 0.;
-#ifdef SILK
+#ifdef VEIL
+    float level = sqrt(max(0.,spectrum(x*n,false)));
+    for(int i=0;i<2;i++) {
+        float f = float(i);
+        float phase = x*15.+f*4.+t*0.47;
+        float fold = sin(phase)+0.38*sin(2.7*phase-t);
+        float h = y-0.17-0.12*f-0.075*fold-0.12*level;
+        float strand = X*0.36+fold*7.+t+2.*h;
+        float rays = 0.65+0.22*cos(strand)+0.13*cos(2.47*strand);
+        float curtain = rays*exp2(-max(0.,h)*(6.-3.*level))*smoothstep(-0.025,0.04,h);
+        float rim = exp2(-abs(h)*68.);
+        float k = (0.8*curtain+0.48*rim)*(1.-smoothstep(0.62,1.,y));
+        vec3 tint = mix(mix(a,vec3(0.12,1.,0.72),0.48),mix(b,vec3(0.63,0.26,1.),0.55),clamp(2.*h+f*0.3,0.,1.));
+        rgb += tint*k*(1.-alpha);
+        alpha += k*(1.-alpha);
+    }
+#elif defined(GRID)
+    float level = sqrt(max(0.,spectrum(x*n,false)));
+    float depth = 0.64-y+0.13*level;
+    float z = max(0.08,depth);
+    vec2 uv = vec2((X-u.resolution.x*0.5)/H*1.45,1.1)/z;
+    uv.y += t*0.92;
+    vec2 dist = abs(fract(uv+0.5)-0.5)/max(fwidth(uv),vec2(0.001));
+    float wire = min(dist.x,dist.y);
+    float horizon = exp2(-abs(depth)*21.);
+    float lines = (exp2(-wire*wire*1.6)+0.25*exp2(-wire*0.45))*smoothstep(0.075,0.28,depth);
+    alpha = clamp(0.72*horizon+lines*(0.64+0.32*beat),0.,1.);
+    rgb = mix(mix(b,vec3(0.96,0.19,0.7),0.54),a,smoothstep(0.,0.62,y))*alpha;
+#elif defined(ECLIPSE)
+    vec2 q = vec2((X-u.resolution.x*0.5)/H,y-0.46);
+    float angle = atan(q.y,q.x);
+    float level = sqrt(max(0.,spectrum((0.5+0.5*cos(angle-t*0.2))*n,false)));
+    float radius = 0.245+0.045*beat;
+    float d = length(q)-radius;
+    float corona = exp2(-max(0.,d)/(0.023+0.115*level));
+    float rim = exp2(-abs(d)*H*0.53);
+    float flare = pow(max(0.,cos(angle-t*0.61)),18.);
+    float halo = (corona*(0.47+0.48*flare)+rim)*smoothstep(-0.012,0.,d);
+    float beam = exp2(-abs(q.y)*H*0.17-abs(q.x)*0.95)*(0.4+beat);
+    float light = clamp(halo+beam*smoothstep(0.,0.03,d),0.,1.)*smoothstep(0.,0.1,min(y,1.-y));
+    vec3 tint = mix(a,b,0.5+0.5*sin(angle+t*0.4));
+    alpha = max(light,0.84*(1.-smoothstep(-0.01,0.,d)));
+    rgb = mix(tint,vec3(1.),min(1.,rim+flare*0.5))*light;
+#elif defined(SILK)
     float level = sqrt(max(0.,spectrum(x*n,false)));
     float amp = (0.055+0.32*level+0.035*beat)*edge;
     float mid = 0.32 + 0.065*sin(x*10.-t*0.8);
@@ -91,26 +139,60 @@ void main() {
     vec3 tint = mix(a,b,clamp(row/max(count,1.),0.,1.));
     alpha = clamp(glow+lit*0.87+peak*0.91,0.,1.);
     rgb = mix(tint,vec3(1.),0.56*peak)*alpha;
-#elif defined(FIREFLIES)
+#elif defined(PARTICLES)
     float level = sqrt(max(0.,spectrum(x*n,false)));
-    float base = 0.13 + 0.33*level + 0.028*sin(23.*x+t);
+    // Reserve headroom for the full slider range, even during bass peaks.
+    float start = clamp(u.particleFade,0.05,0.75);
+    float endHeight = start+0.055;
+    float base = (0.13 + 0.33*level + 0.028*sin(23.*x+t))
+               * min(1.,(0.99-endHeight)/0.49);
     float d = abs(y-base)*H;
     alpha = 0.15*exp2(-d*0.052)+0.46*exp2(-d*d*0.86);
     rgb = a*alpha;
-    for(int i=0;i<5;i++) {
-        float f = float(i);
-        float pitch = 14.+f*7.;
-        float along = X+f*83.+5.*sin(t*0.71+f*3.);
-        float seed = floor(along/pitch)+f*147.;
-        float age = fract(hash(seed)+t*(0.11+hash(seed+8.)*0.19));
-        float dx = mod(along,pitch)-pitch*0.5;
-        float dy = (y-base-(age-0.18)*(0.13+0.37*hash(seed+31.)))*H;
-        float r2 = dx*dx+dy*dy;
-        float pulse = sin(3.14159*age);
-        float light = exp2(-r2/(1.2+4.*hash(seed+4.))) + 0.18*exp2(-r2*0.027);
-        float k = min(1.,light*pulse*(0.73+0.47*level+beat));
-        rgb += mix(mix(a,b,hash(seed)),vec3(1.),0.54*k)*k*(1.-alpha);
-        alpha += k*(1.-alpha);
+    float visibility = 1.-smoothstep(start,endHeight,y-base);
+    if (visibility > 0.) {
+        for(int i=0;i<5;i++) {
+            float f = float(i);
+#ifdef BOKEH
+            float pitch = 38.+f*14.;
+            float speed = 0.55;
+#elif defined(SPARKS)
+            float pitch = 16.+f*7.;
+            float speed = 1.65;
+#else
+            float pitch = 14.+f*7.;
+            float speed = 1.;
+#endif
+            float along = X+f*83.+5.*sin(t*0.71+f*3.);
+            float seed = floor(along/pitch)+f*147.;
+            float age = fract(hash(seed)+t*speed*(0.11+hash(seed+8.)*0.19));
+            float dx = mod(along,pitch)-pitch*0.5;
+            // Every particle crosses the fade band before its animation loops.
+            float rise = mix(-0.025,endHeight+0.055,age);
+            float dy = (y-base-rise)*H;
+            float r2 = dx*dx+dy*dy;
+            float pulse = smoothstep(0.,0.085,age)*visibility;
+#ifdef SPARKS
+            float tail = max(0.,-dy);
+            float streak = dx+0.21*tail;
+            float light = exp2(-streak*streak-max(dy,0.)*0.65-tail*(0.15-0.06*beat))
+                        + 0.21*exp2(-r2*0.04);
+#elif defined(BOKEH)
+            float radius = 3.+8.*hash(seed+4.)+2.*beat;
+            float ring = abs(sqrt(r2)-radius);
+            float light = 0.48*exp2(-ring*ring*0.5)+0.32*exp2(-r2/(radius*radius));
+#elif defined(STARDUST)
+            float twinkle = pow(0.5+0.5*sin(4.*t+seed),4.);
+            float rays = exp2(-min(dx*dx,dy*dy)*2.-r2*0.055);
+            float light = exp2(-r2*0.65)+twinkle*(rays+0.23*exp2(-r2*0.026));
+#else
+            float light = exp2(-r2/(1.2+4.*hash(seed+4.))) + 0.18*exp2(-r2*0.027);
+#endif
+            float k = min(1.,light*pulse*(0.73+0.47*level+beat));
+            vec3 tint = mix(a,b,hash(seed));
+            rgb += mix(tint,vec3(1.),0.54*k)*k*(1.-alpha);
+            alpha += k*(1.-alpha);
+        }
     }
 #elif defined(TIDE)
     // Let the upper contours linger at the peaks as the lower ones recede.

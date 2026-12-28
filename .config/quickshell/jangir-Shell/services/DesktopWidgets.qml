@@ -43,13 +43,16 @@ Singleton {
     }
 
     readonly property var visualizerStyles: [
-        { displayName: Translation.tr("Tide"), icon: "water", value: "tide" },
-        { displayName: Translation.tr("Ridges"), icon: "landscape", value: "ridges" },
-        { displayName: Translation.tr("Sunburst"), icon: "wb_sunny", value: "sunburst" },
         { displayName: Translation.tr("Mirror"), icon: "flip", value: "mirror" },
         { displayName: Translation.tr("Silk"), icon: "waves", value: "silk" },
         { displayName: Translation.tr("Skyline"), icon: "location_city", value: "skyline" },
-        { displayName: Translation.tr("Fireflies"), icon: "auto_awesome", value: "fireflies" }
+        { displayName: Translation.tr("Fireflies"), icon: "auto_awesome", value: "fireflies" },
+        { displayName: Translation.tr("Sparks"), icon: "bolt", value: "sparks" },
+        { displayName: Translation.tr("Bokeh"), icon: "bubble_chart", value: "bokeh" },
+        { displayName: Translation.tr("Stardust"), icon: "star", value: "stardust" },
+        { displayName: Translation.tr("Veil"), icon: "blur_on", value: "veil" },
+        { displayName: Translation.tr("Grid"), icon: "grid_on", value: "grid" },
+        { displayName: Translation.tr("Eclipse"), icon: "dark_mode", value: "eclipse" }
     ]
     readonly property string visualizerStyle: {
         const selected = Config.options.background.widgets.visualizer.style

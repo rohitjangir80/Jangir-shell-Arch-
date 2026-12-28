@@ -437,7 +437,8 @@ Singleton {
                         property string style: "silk" // See DesktopWidgets.visualizerStyles
                         property string colorSource: "theme" // "theme", "cover"
                         property real sensitivity: 1
-                        property int height: 260 // mirror, aurora and dots
+                        property int height: 260
+                        property int particleFadeHeight: 30 // Percentage of widget height above the wave
                         property int ringSize: 380
                     }
 

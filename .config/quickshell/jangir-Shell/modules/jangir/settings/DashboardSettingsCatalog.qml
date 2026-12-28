@@ -218,6 +218,7 @@ QtObject {
         "desktop:Visualizer colors": { type: "select", get: () => Config.options.background.widgets.visualizer.colorSource, set: v => { Config.options.background.widgets.visualizer.colorSource = v; }, options: [{ displayName: Translation.tr("Aurora"), icon: "auto_awesome", value: "aurora" }, { displayName: Translation.tr("Theme"), icon: "palette", value: "theme" }, { displayName: Translation.tr("Album cover"), icon: "album", value: "cover" }] },
         "desktop:Visualizer sensitivity": { type: "slider", get: () => Config.options.background.widgets.visualizer.sensitivity * 100, set: v => { Config.options.background.widgets.visualizer.sensitivity = Math.round(v) / 100; }, from: 50, to: 300, stopIndicatorValues: [], usePercentTooltip: false },
         "desktop:Visualizer height": { type: "slider", get: () => Config.options.background.widgets.visualizer.height, set: v => { Config.options.background.widgets.visualizer.height = Math.round(v); }, from: 120, to: 600, stopIndicatorValues: [], usePercentTooltip: false },
+        "desktop:Visualizer particle fade height": { type: "slider", get: () => Config.options.background.widgets.visualizer.particleFadeHeight, set: v => { Config.options.background.widgets.visualizer.particleFadeHeight = Math.round(v); }, from: 5, to: 75, stopIndicatorValues: [], usePercentTooltip: false },
         "interface:Glass tint": { type: "select", get: () => Config.options.background.widgets.glass.tint, set: v => { Config.options.background.widgets.glass.tint = v; }, options: [{ displayName: Translation.tr("Transparent"), icon: "opacity", value: "transparent" }, { displayName: Translation.tr("Primary"), icon: "palette", value: "primary" }, { displayName: Translation.tr("Black"), icon: "contrast", value: "black" }] },
         "interface:Glass tint strength": glassSlider("tintStrength", 100, 0, 100),
         "interface:Glass bezel": glassSlider("rimWidth", 1, 4, 40),
@@ -506,10 +507,11 @@ QtObject {
         {
             page: Translation.tr("Desktop"), title: Translation.tr("Visualizer"), icon: "graphic_eq", cards: [
                 { type: "toggle", key: "desktop:Visualizer enable", title: Translation.tr("Enable"), icon: "graphic_eq" },
-                { type: "select", key: "desktop:Visualizer style", title: Translation.tr("Visualizer style"), kw: "mirror silk skyline fireflies tide aurora dots", icon: "equalizer" },
+                { type: "select", key: "desktop:Visualizer style", title: Translation.tr("Visualizer style"), kw: "mirror silk skyline fireflies sparks bokeh stardust veil grid eclipse", icon: "equalizer" },
                 { type: "select", key: "desktop:Visualizer colors", title: Translation.tr("Colors"), icon: "palette" },
                 { type: "slider", key: "desktop:Visualizer sensitivity", title: Translation.tr("Sensitivity (%)"), icon: "speed", percent: false },
                 { type: "slider", key: "desktop:Visualizer height", title: Translation.tr("Height"), icon: "height", percent: false },
+                { type: "slider", key: "desktop:Visualizer particle fade height", title: Translation.tr("Particle fade height (%)"), icon: "blur_on", percent: false },
             ]
         },
         {

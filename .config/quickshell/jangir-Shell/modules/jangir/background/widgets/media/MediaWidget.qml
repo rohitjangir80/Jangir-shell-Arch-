@@ -32,12 +32,6 @@ AbstractBackgroundWidget {
     property real buttonSize: 34
     property real buttonIconSize: 18
 
-    readonly property real mediaProgress: {
-        const pos = root.currentPlayer?.position ?? 0
-        const len = root.currentPlayer?.length ?? 0
-        return len > 0 ? Math.max(0, Math.min(1, pos / len)) : 0
-    }
-
     readonly property real cardSpacing: 12
     readonly property real singleWidth: 132
     readonly property real cardHeight: 120
@@ -557,11 +551,49 @@ AbstractBackgroundWidget {
                     const n = Math.max(0, Math.floor(seconds || 0))
                     return Math.floor(n / 60) + ":" + String(n % 60).padStart(2,"0")
                 }
+                readonly property string playerName: (root.currentPlayer?.dbusName ?? "").replace(/^org\.mpris\.MediaPlayer2\./, "")
+                readonly property string trackKey: JSON.stringify([playerName, root.currentPlayer?.trackTitle,
+                    root.currentPlayer?.trackArtists, root.currentPlayer?.metadata?.["mpris:trackid"]])
+                readonly property real durationSeconds: Math.max(0, root.currentPlayer?.length ?? 0)
+                property real sampledSeconds: -1
+                readonly property real elapsed: {
+                    const seconds = sampledSeconds >= 0 ? sampledSeconds : (root.currentPlayer?.position ?? 0)
+                    return Math.max(0, Math.min(seconds, durationSeconds || Infinity))
+                }
+                function refreshPosition() {
+                    if (!visible || !playerName || positionQuery.running) return
+                    positionQuery.key = trackKey
+                    positionQuery.command = ["playerctl", "--player", playerName, "position"]
+                    positionQuery.running = true
+                }
+                onTrackKeyChanged: {
+                    sampledSeconds = 0
+                    Qt.callLater(refreshPosition)
+                }
+                onPlayingChanged: Qt.callLater(refreshPosition)
+                onVisibleChanged: if (visible) Qt.callLater(refreshPosition)
+                Component.onCompleted: Qt.callLater(refreshPosition)
+                // Query the player itself. Emitting positionChanged only rereads
+                // Quickshell's extrapolated clock, which can drift across tracks.
+                Process {
+                    id: positionQuery
+                    property string key
+                    stdout: StdioCollector {
+                        onStreamFinished: {
+                            if (positionQuery.key !== wide.trackKey) {
+                                Qt.callLater(wide.refreshPosition)
+                                return
+                            }
+                            const seconds = Number(text.trim())
+                            wide.sampledSeconds = text.trim() && isFinite(seconds) ? seconds : -1
+                        }
+                    }
+                }
                 Timer {
-                    running: wide.visible && wide.playing
+                    running: wide.visible && wide.playing && !!wide.playerName
                     interval: 1000
                     repeat: true
-                    onTriggered: root.currentPlayer?.positionChanged()
+                    onTriggered: wide.refreshPosition()
                 }
                 Rectangle {
                     anchors.fill: parent
@@ -717,7 +749,7 @@ AbstractBackgroundWidget {
                         color: "#25ffffff"
                         Rectangle {
                             height: parent.height
-                            width: parent.width * root.mediaProgress
+                            width: parent.width * (wide.durationSeconds > 0 ? wide.elapsed / wide.durationSeconds : 0)
                             radius: 2
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
@@ -730,7 +762,7 @@ AbstractBackgroundWidget {
                     Text {
                         anchors.left: parent.left
                         anchors.verticalCenter: transport.verticalCenter
-                        text: wide.clock(root.currentPlayer?.position)
+                        text: wide.clock(wide.elapsed)
                         font.pixelSize: 11
                         color: "#c3d4db"
                     }
@@ -774,7 +806,7 @@ AbstractBackgroundWidget {
                     Text {
                         anchors.right: parent.right
                         anchors.verticalCenter: transport.verticalCenter
-                        text: root.currentPlayer?.length > 0 ? wide.clock(root.currentPlayer.length) : "–:––"
+                        text: wide.durationSeconds > 0 ? wide.clock(wide.durationSeconds) : "–:––"
                         font.pixelSize: 11
                         color: "#c3d4db"
                     }

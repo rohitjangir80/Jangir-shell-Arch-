@@ -769,6 +769,17 @@ ContentPage {
                     }
                 }
                 ConfigSlider {
+                    visible: ["fireflies", "sparks", "bokeh", "stardust"].includes(DesktopWidgets.visualizerStyle)
+                    text: Translation.tr("Particle fade height (%)")
+                    buttonIcon: "blur_on"
+                    usePercentTooltip: false
+                    value: settingsVisualizer.entry.particleFadeHeight
+                    from: 5
+                    to: 75
+                    stopIndicatorValues: [30]
+                    onValueChanged: settingsVisualizer.entry.particleFadeHeight = Math.round(value)
+                }
+                ConfigSlider {
                     text: Translation.tr("Height")
                     buttonIcon: "height"
                     usePercentTooltip: false

@@ -105,6 +105,7 @@ AbstractBackgroundWidget {
     VisualizerShader {
         anchors.fill: parent
         style: root.style === "mirror" ? "prism-peaks" : root.style
+        particleFade: Math.max(5, Math.min(75, root.configEntry.particleFadeHeight ?? 30)) / 100
         engine: levelEngine
         color1: root.visualizerColors[0]
         color2: root.visualizerColors[1]
