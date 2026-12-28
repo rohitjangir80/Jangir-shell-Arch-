@@ -56,12 +56,12 @@ Item {
     }
 
     onEntryChanged: {
-        root.fullText = ""
+        root.fullText = root.entry?.savedClipboardText ?? ""
         textFlick.contentY = 0
         root.imageGate = false
         root.imageGate = true
         textDecoder.active = false
-        textDecoder.active = root.entry !== null && !Cliphist.entryIsImage(root.entry.rawValue)
+        textDecoder.active = root.active && !root.isImage && !root.fullText
     }
 
     Loader {
@@ -96,17 +96,19 @@ Item {
             cardRadius: parent?.radius ?? 0
             tint: parent?.color ?? 'transparent'
         }
+        border.width: 1
+        border.color: Qt.alpha(Appearance.colors.colPrimary, 0.28)
         radius: Appearance.rounding.normal
         color: Appearance.colors.colBackgroundSurfaceContainer
-        implicitWidth: content.implicitWidth + 24
-        implicitHeight: content.implicitHeight + 24
+        implicitWidth: content.implicitWidth + 32
+        implicitHeight: content.implicitHeight + 32
         width: implicitWidth
         height: implicitHeight
 
         ColumnLayout {
             id: content
             anchors.centerIn: parent
-            spacing: 8
+            spacing: 12
 
             RowLayout {
                 spacing: 6
@@ -134,6 +136,12 @@ Item {
                     iconSize: Appearance.font.pixelSize.larger
                     color: Appearance.colors.colPrimary
                 }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 1
+                color: Qt.alpha(Appearance.colors.colSubtext, 0.2)
             }
 
             Loader {
@@ -164,7 +172,8 @@ Item {
 
                 StyledText {
                     id: textBody
-                textFormat: Text.PlainText
+                    textFormat: Text.PlainText
+                    lineHeight: 1.2
                     width: textFlick.width - 12
                     wrapMode: Text.Wrap
                     font.pixelSize: Appearance.font.pixelSize.small

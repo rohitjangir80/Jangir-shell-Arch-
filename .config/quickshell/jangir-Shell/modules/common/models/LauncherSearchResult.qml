@@ -20,6 +20,7 @@ QtObject {
     property var actions: []
     property var control: null
     property bool clipboard: false
+    property string savedClipboardText: ""
     property bool pinned: false
     
     // Stuff needed for DesktopEntry 

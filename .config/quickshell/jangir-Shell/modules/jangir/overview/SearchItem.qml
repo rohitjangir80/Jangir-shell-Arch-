@@ -158,7 +158,7 @@ RippleButton {
             visible: root.isClip
             implicitWidth: 38
             implicitHeight: 38
-            radius: 13
+            radius: 12
             color: ColorUtils.transparentize(root.clipAccent, 0.77)
             border.color: ColorUtils.transparentize(root.clipAccent, 0.52)
             MaterialSymbol {
@@ -166,7 +166,17 @@ RippleButton {
                 text: root.clipKind === "Image" ? "image" : root.clipKind === "Link" ? "link"
                     : root.clipKind === "File path" ? "folder" : root.clipKind === "Color" ? "palette" : "notes"
                 color: root.colForeground
+                visible: root.clipKind !== "Color"
                 iconSize: 21
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                visible: root.clipKind === "Color"
+                width: 22
+                height: 22
+                radius: 7
+                color: root.clipAccent
+                border.color: Qt.alpha(root.colForeground, 0.35)
             }
         }
 
@@ -222,20 +232,20 @@ RippleButton {
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignVCenter
-            spacing: 0
+            spacing: root.isClip ? 3 : 0
             StyledText {
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: root.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
                 visible: root.itemType && root.itemType != Translation.tr("App")
-                text: root.isClip ? root.clipKind + (root.entry?.pinned ? "  ·  Pinned" : "") + "  ·  " + root.itemType : root.itemType
+                text: root.isClip ? root.clipKind + (root.entry?.pinned ? "  ·  Pinned" : "") : root.itemType
                 font.weight: root.isClip ? Font.DemiBold : Font.Normal
             }
             RowLayout {
                 Loader { // Checkmark for copied clipboard entry
-                    visible: !!root.cliphistRawString && root.itemName === Quickshell.clipboardText
-                    active: !!root.cliphistRawString && root.itemName === Quickshell.clipboardText
+                    visible: root.isClip && root.itemName === Quickshell.clipboardText
+                    active: root.isClip && root.itemName === Quickshell.clipboardText
                     sourceComponent: Rectangle {
                         implicitWidth: activeText.implicitHeight
                         implicitHeight: activeText.implicitHeight
@@ -259,7 +269,7 @@ RippleButton {
                     }
                 }
                 MaterialSymbol {
-                    visible: root.entry?.pinned ?? false
+                    visible: !root.isClip && (root.entry?.pinned ?? false)
                     text: "keep"
                     iconSize: Appearance.font.pixelSize.normal
                     color: root.colForeground

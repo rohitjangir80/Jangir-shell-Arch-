@@ -421,6 +421,7 @@ Singleton {
             const lostPins = Cliphist.missingPins(searchString).map(pin => resultComp.createObject(null, {
                 rawValue: `${pin.id}\t${pin.text}`,
                 name: pin.text,
+                savedClipboardText: pin.content || pin.text,
                 verb: "",
                 type: `#${pin.id}`,
                 clipboard: true,

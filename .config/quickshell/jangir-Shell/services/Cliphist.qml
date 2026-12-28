@@ -61,7 +61,7 @@ Singleton {
         const id = root.entryId(entry)
         const text = root.entryText(entry)
         const image = root.entryIsImage(entry)
-        return pins.findIndex(pin => pin.id === id || (!image && pin.text !== "" && pin.text === text))
+        return pins.findIndex(pin => image ? !pin.text && pin.id === id : pin.text === text)
     }
 
     function isPinned(entry) {
@@ -81,17 +81,15 @@ Singleton {
     }
 
     function missingPins(search) {
-        if (root.entries.length === 0) return [];
         const pins = Config.options.search.clipboardPins ?? [];
-        const ids = new Set(root.entries.map(entry => root.entryId(entry)));
         const texts = new Set(root.entries.map(entry => root.entryText(entry)));
         const query = (search ?? "").trim().toLowerCase();
-        return pins.filter(pin => pin.text && !ids.has(pin.id) && !texts.has(pin.text)
+        return pins.filter(pin => pin.text && !texts.has(pin.text)
             && (query === "" || pin.text.toLowerCase().includes(query)));
     }
 
     function removePin(pin) {
-        Config.options.search.clipboardPins = (Config.options.search.clipboardPins ?? []).filter(item => item.id !== pin.id);
+        Config.options.search.clipboardPins = (Config.options.search.clipboardPins ?? []).filter(item => item.id !== pin.id || item.text !== pin.text);
     }
 
     Process {
@@ -180,19 +178,18 @@ Singleton {
     Process {
         id: deleteProc
         property string entry: ""
-        command: ["bash", "-c", `echo '${StringUtils.shellSingleQuoteEscape(deleteProc.entry)}' | ${root.cliphistBinary} delete`]
-        function deleteEntry(entry) {
-            deleteProc.entry = entry;
-            deleteProc.running = true;
-            deleteProc.entry = "";
-        }
-        onExited: (exitCode, exitStatus) => {
-            root.refresh();
+        command: ["bash", "-c", 'printf "%s\\n" "$1" | "$2" delete', "delete", root.entryId(entry), root.cliphistBinary]
+        onExited: code => {
+            if (code === 0 && root.isPinned(entry))
+                root.togglePin(entry)
+            root.refresh()
         }
     }
 
     function deleteEntry(entry) {
-        deleteProc.deleteEntry(entry);
+        if (deleteProc.running) return
+        deleteProc.entry = entry
+        deleteProc.running = true
     }
 
     Process {
