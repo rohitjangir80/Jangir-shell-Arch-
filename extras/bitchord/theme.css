@@ -1,0 +1,135 @@
+:root[data-theme=dark] {
+ --pageBG:#151321; --pageBG-rgb:21,19,33;
+ --systemPrimary:#f6f2ff; --systemSecondary:#c1bad7; --systemTertiary:#9991b2;
+ --keyColor:#c0afff; --keyColor-rgb:192,175,255;
+ --keyColor-rollover:#ffc0de; --keyColor-pressed:#ad93ff;
+ --keyColorBG:#7751ca; --selectionColor:#63479e;
+ --glassMaterialBackground:#302943bf; --liquidGlassTint:#b39bff12;
+ --systemHeaderMaterialSover:#191627e0; --menuMaterialBackground:#262139ed;
+ --systemStandardThinMaterialSover:#29243d99; --systemStandardThickMaterialSover:#28233be6;
+ --navSidebarSelectedState:#b59aff29; --tracklistHoverColor:#bda5ff16;
+ --opaqueShelfBG:#241f35; --footerBg:#211c31; --shelfBG:#bcaaff0e;
+ --searchBarBorderColor:#cfc1ff38; --labelDivider:#cabfff21;
+ --button-pill-background-color:#d5c7ff; --button-pill-color:#201831;
+}
+:root[data-theme=dark] .artwork-stroke {box-shadow:0 5px 14px #08041140}
+:root[data-theme=dark] :focus-visible {outline-color:#f4b4d7}
+:root[data-theme=light] {--keyColor:#7144b6;--keyColor-rgb:113,68,182;--keyColorBG:#7242b8;--pageBG:#faf8ff;--pageBG-rgb:250,248,255;--navSidebarSelectedState:#8054c91c;--tracklistHoverColor:#8054c912}
+
+/* Frosted chrome. Keep cover art and lyrics free of tint. */
+:root[data-theme=dark] {
+ --glassMaterialBackground:rgba(29,25,48,.77);
+ --glassMaterialShadowColor:#07041259;
+ --liquidGlassTint:#221e39b8;
+ --bc-glint:#fffaff47;
+ --bc-edge:#e3d9ff29;
+ --bc-violet:#ab92ff30;
+ --bc-rose:#ff99c922;
+ --bc-base:#191629d9;
+ --bc-active:#c6adff30;
+ --bc-shadow:#09051955;
+}
+:root[data-theme=light] {
+ --glassMaterialBackground:#fbf9ffcc;
+ --liquidGlassTint:#fffaffc9;
+ --bc-glint:#ffffffed;
+ --bc-edge:#5e467421;
+ --bc-violet:#9770fa25;
+ --bc-rose:#ff92c927;
+ --bc-base:#faf8ffd9;
+ --bc-active:#a077ff30;
+ --bc-shadow:#42345c22;
+}
+:root :is(.glass-pill,.glass-material,.liquid-glass) {
+ backdrop-filter:blur(24px) saturate(145%);
+ background-image:linear-gradient(155deg,var(--bc-edge),transparent 36%,transparent 75%,var(--bc-rose));
+}
+:root nav.glass-pill, :root .glass-material:is([aria-label="Up Next"],[aria-label="Lyrics"]) {
+ background-color:var(--bc-base);
+ background-image:
+  radial-gradient(ellipse 135% 52% at 0% 0%,var(--bc-violet),transparent),
+  radial-gradient(ellipse 115% 40% at 100% 100%,var(--bc-rose),transparent),
+  linear-gradient(135deg,var(--bc-edge),transparent 30%);
+}
+:root nav.glass-pill [aria-current="page"] {
+ background:linear-gradient(105deg,var(--bc-active),var(--bc-rose));
+ box-shadow:inset 0 1px var(--bc-edge),inset 3px 0 var(--keyColor);
+ border-radius:12px;
+}
+:root nav.glass-pill input[type=search]:focus {
+ box-shadow:0 0 0 2px var(--keyColor);
+}
+:root .glass-pill:not(nav), :root .liquid-glass {
+ background-image:
+  radial-gradient(ellipse 62% 140% at 0 0,var(--bc-violet),transparent),
+  linear-gradient(115deg,transparent 48%,var(--bc-rose));
+ box-shadow:inset 0 1px var(--bc-glint), inset 0 0 0 1px var(--bc-edge),
+  0 3px 9px var(--bc-shadow),0 14px 36px -8px var(--bc-shadow);
+}
+:root .glass-pill:not(nav)::after {opacity:.1}
+:root .liquid-glass::before {opacity:.23}
+@media (prefers-reduced-transparency:reduce) {
+ :root :is(nav.glass-pill,.glass-pill,.glass-material,.liquid-glass) {
+  backdrop-filter:none;
+  background-color:var(--pageBG);
+ }
+}
+
+/* Twilight library */
+:root[data-theme=dark] {
+ --pageBG:#100f1c; --pageBG-rgb:16,15,28;
+ --bc-base:#19172ad9; --keyColor:#cbb9ff;
+ --keyColor-rgb:203,185,255; --systemSecondary:#cec7e2;
+ --tracklistHoverColor:#c9bcff18;
+ --bc-player:#201d34eb;
+ --bc-line:#d7c7ff42;
+}
+:root[data-theme=light] {--bc-player:#fffaffeb;--bc-line:#8768b64d}
+#scrollable-page {
+ background-image:radial-gradient(ellipse 64% 520px at 29% -12%,var(--bc-violet),transparent),
+ radial-gradient(ellipse 51% 430px at 99% 0%,var(--bc-rose),transparent);
+ scrollbar-color:var(--bc-line) transparent;
+ scrollbar-width:thin;
+}
+#scrollable-page :is(h1,h2) {letter-spacing:-.032em;text-wrap:balance}
+#scrollable-page .artwork-stroke.w-full:not(.rounded-full) {
+ border-radius:clamp(10px,1vw,18px);
+ box-shadow:0 8px 18px -8px var(--bc-shadow),0 1px 3px var(--bc-shadow);
+}
+:root nav.glass-pill {
+ background-image:radial-gradient(ellipse 160% 42% at 0 0,var(--bc-violet),transparent),
+ radial-gradient(ellipse 125% 42% at 15% 100%,var(--bc-rose),transparent),
+ linear-gradient(115deg,var(--bc-edge),transparent 50%);
+}
+:root nav.glass-pill [aria-current=page] {
+ background:linear-gradient(110deg,var(--bc-active),var(--bc-rose));
+ color:var(--systemPrimary);
+ box-shadow:inset 0 1px var(--bc-edge),inset 0 0 0 1px var(--bc-edge),0 5px 12px -5px var(--bc-shadow);
+}
+:root nav.glass-pill [aria-current=page] svg {color:var(--keyColor)}
+:root .glass-pill[aria-label=Player] {
+ background-color:var(--bc-player);
+ background-image:radial-gradient(ellipse 45% 160% at 13% 0%,#a38bff36,transparent),
+ radial-gradient(ellipse 43% 180% at 92% 115%,#ff86bf28,transparent),
+ linear-gradient(175deg,var(--bc-edge),transparent 44%);
+ backdrop-filter:blur(32px) saturate(165%);
+ box-shadow:inset 0 1px var(--bc-glint),inset 0 0 0 1px var(--bc-line),
+ 0 6px 16px var(--bc-shadow),0 14px 35px -10px #9070fc54;
+}
+[aria-label=Player] button:is([aria-label=Play],[aria-label=Pause],[aria-label=Loading]) {
+ border-radius:50%;background:linear-gradient(132deg,#ede5ff,#cfbaff 55%,#ffbada);
+ color:#291d40;box-shadow:0 2px 12px #af88ff55,inset 0 1px #ffffffa6;
+}
+[aria-label=Player] button:is([aria-label=Play],[aria-label=Pause]) svg {scale:.69}
+[aria-label=Player] button[aria-pressed=true] {color:var(--keyColor)}
+[aria-label=Player] [data-scrubber] .origin-left.bg-secondary {
+ background:linear-gradient(90deg,#9782f7,#d8bbff 60%,#ff9fc9);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+ #scrollable-page .artwork-stroke.w-full img {transition:scale .35s ease}
+ #scrollable-page .artwork-stroke.w-full:hover img {scale:1.035}
+ [aria-label=Player] button:enabled:hover {filter:brightness(1.14);scale:1.06}
+}
+@media (prefers-reduced-transparency:reduce) {
+ :root .glass-pill[aria-label=Player] {backdrop-filter:none;background-color:var(--pageBG)}
+}

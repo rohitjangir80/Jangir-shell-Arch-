@@ -18,3 +18,10 @@ hl.window_rule({
 })
 
 hl.window_rule({ match = { class = "^[Ss]potify$" }, workspace = "special:special silent" })
+-- BitChord shares the music scratchpad.
+hl.window_rule({
+    match = { class = "(?i)^(@bitchord/desktop|bitchord|bitchord-desktop)$" },
+    workspace = "special:special silent",
+    rounding = 24, border_size = 2,
+    border_color = "rgba(b9acffff) rgba(ffaccfff) 45deg rgba(b9acff55)",
+})

@@ -28,6 +28,7 @@ Item {
     property real maxVisualizerValue: 1000
     property int visualizerSmoothing: 2
     property real radius
+    property bool floatingPanel: false
     property bool allowLyrics: true
     property bool animateResize: false
     property string growFrom: "top"
@@ -198,8 +199,22 @@ Item {
             color: blendedColors.colPrimary
         }
 
+        Rectangle {
+            anchors.fill: parent
+            visible: root.floatingPanel
+            radius: background.radius
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#30ab93ff" }
+                GradientStop { position: 0.6; color: "#09393858" }
+                GradientStop { position: 1; color: "#21ff98c7" }
+            }
+            border.color: "#45ebdcff"
+        }
+
         PlayerContent {
             anchors.fill: parent
+            anchors.topMargin: root.floatingPanel ? 24 : 0
             player: root.player
             blendedColors: root.blendedColors
             displayedArtFilePath: root.displayedArtFilePath

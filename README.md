@@ -143,3 +143,13 @@ The PDF reader uses Tidal Glass, a deep blue canvas and warm ivory paper. Press 
 ## Credits
 
 Based on [end-4's dots-hyprland](https://github.com/end-4/dots-hyprland) and [Quickshell](https://quickshell.org/). See the [shell license](.config/quickshell/jangir-Shell/LICENSE), [island license](.config/quickshell/jangir-Shell/modules/island/LICENSE) and [cursor license](.local/share/icons/BreezeX-RosePineDawn-Linux/LICENSE).
+
+### Floating media controls
+
+Press **Super + M** and drag the gradient handle above the player. Double-click the handle to restore the bar position. QuickShell saves the location in `~/.local/share/jangir-media.ini`.
+
+### Optional BitChord theme
+
+With the Linux desktop app installed in `/opt/BitChord`, run `bash extras/bitchord/install.sh` from the checkout. This requires Python 3, Node.js and flock. Quit BitChord and reopen it from the desktop launcher. Ctrl + Super + S shows the music scratchpad. Disable close-to-tray in BitChord if you want Super + Q to quit.
+
+The local launcher builds a themed copy from the installed app. The rotating disc and inline lyrics use the desktop layout at 1180 × 680 or larger. The patch depends on the renderer version and may need adjustment after upgrades. Launch `/usr/bin/bitchord` directly to use the original app.

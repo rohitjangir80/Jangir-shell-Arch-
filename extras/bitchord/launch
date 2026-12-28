@@ -1,0 +1,14 @@
+#!/bin/bash
+set -e
+cd "$HOME/.local/opt/bitchord"
+(
+ flock 9
+ if [[ ! -x bitchord || /opt/BitChord/bitchord -nt bitchord ]]; then
+   cp /opt/BitChord/bitchord bitchord.tmp
+   mv bitchord.tmp bitchord
+ fi
+ if [[ build.py -nt resources/app.asar || archive.py -nt resources/app.asar || ! -f resources/app.asar || /opt/BitChord/resources/app.asar -nt resources/app.asar || disc.py -nt resources/app.asar || disc.css -nt resources/app.asar || theme.css -nt resources/app.asar ]]; then
+   python3 build.py
+ fi
+) 9>.lock
+exec ./bitchord "$@"

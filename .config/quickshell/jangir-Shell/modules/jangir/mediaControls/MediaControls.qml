@@ -5,6 +5,7 @@ import qs.modules.common
 import qs.modules.common.widgets
 import qs.modules.common.functions
 import QtQuick
+import QtCore
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -82,6 +83,13 @@ Scope {
         return filtered;
     }
 
+    Settings {
+        id: savedPosition
+        location: "file://" + Quickshell.env("HOME") + "/.local/share/jangir-media.ini"
+        property real horizontal: -1
+        property real vertical: -1
+    }
+
     Process {
         id: cavaProc
         running: (GlobalStates.mediaControlsOpen ||
@@ -127,14 +135,14 @@ Scope {
 
             exclusionMode: ExclusionMode.Ignore
             exclusiveZone: 0
-            implicitWidth: root.widgetWidth
-            implicitHeight: playerColumnLayout.implicitHeight
             color: "transparent"
             WlrLayershell.namespace: "quickshell:mediaControls"
 
             anchors {
                 top: true
+                bottom: true
                 left: true
+                right: true
             }
             readonly property real cardMargin: Appearance.sizes.elevationMargin
             readonly property real inset: Config.options.hyprland.general.gapsOut
@@ -148,23 +156,6 @@ Scope {
             readonly property real maxX: panelWindow.screen.width - reserved[2] - inset - root.widgetWidth + cardMargin
             readonly property real minY: reserved[1] + inset - cardMargin
             readonly property real maxY: panelWindow.screen.height - reserved[3] - inset - playerColumnLayout.implicitHeight + cardMargin
-
-            margins {
-                top: {
-                    if (root.barEdge === "top") return panelWindow.minY
-                    if (root.barEdge === "bottom") return panelWindow.maxY
-                    if (root.mediaPosition === "left") return panelWindow.minY
-                    if (root.mediaPosition === "right") return panelWindow.maxY
-                    return (panelWindow.minY + panelWindow.maxY) / 2
-                }
-                left: {
-                    if (root.barEdge === "left") return panelWindow.minX
-                    if (root.barEdge === "right") return panelWindow.maxX
-                    if (root.mediaPosition === "left") return panelWindow.minX
-                    if (root.mediaPosition === "right") return panelWindow.maxX
-                    return (panelWindow.minX + panelWindow.maxX) / 2
-                }
-            }
 
             mask: Region {
                 item: root.meaningfulPlayers.length === 1 && playerColumnLayout.firstCard ? playerColumnLayout.firstCard : playerColumnLayout
@@ -190,7 +181,19 @@ Scope {
             ColumnLayout {
                 id: playerColumnLayout
                 property Item firstCard: null
-                anchors.fill: parent
+                width: root.widgetWidth
+                height: implicitHeight
+                readonly property real travelX: Math.max(0, panelWindow.maxX - panelWindow.minX)
+                readonly property real travelY: Math.max(0, panelWindow.maxY - panelWindow.minY)
+                readonly property real defaultX: root.barVertical ? (root.barEdge === "left" ? 0 : 1)
+                    : (root.mediaPosition === "left" ? 0 : root.mediaPosition === "right" ? 1 : 0.5)
+                readonly property real defaultY: root.growFrom === "top" ? 0 : root.growFrom === "bottom" ? 1 : 0.5
+                x: Math.round(panelWindow.minX + travelX * (savedPosition.horizontal < 0 ? defaultX : savedPosition.horizontal))
+                y: Math.round(panelWindow.minY + travelY * (savedPosition.vertical < 0 ? defaultY : savedPosition.vertical))
+                function place(px, py) {
+                    savedPosition.horizontal = Math.max(0, Math.min(1, (px - panelWindow.minX) / Math.max(1, travelX)))
+                    savedPosition.vertical = Math.max(0, Math.min(1, (py - panelWindow.minY) / Math.max(1, travelY)))
+                }
                 spacing: -Appearance.sizes.elevationMargin // Shadow overlap okay
 
                 Repeater {
@@ -203,13 +206,18 @@ Scope {
                     delegate: Player {
                         id: playerDelegate
                         required property MprisPlayer modelData
-                        readonly property real targetHeight: showLyrics ? 290 : Appearance.sizes.mediaControlsHeight
+                        readonly property real targetHeight: 24 + (showLyrics ? 290 : Appearance.sizes.mediaControlsHeight)
                         player: modelData
                         visualizerPoints: GlobalStates.visualizerPoints  
                         implicitWidth: root.widgetWidth
-                        implicitHeight: root.meaningfulPlayers.length === 1 ? 290 : targetHeight
+                        implicitHeight: targetHeight
                         designHeight: targetHeight
-                        radius: root.popupRounding
+                        radius: 26
+                        floatingPanel: true
+                        MediaGrip {
+                            parent: playerDelegate.cardItem
+                            placement: savedPosition; deck: playerColumnLayout
+                        }
                         animateResize: true
                         growFrom: root.growFrom
                     }
@@ -238,8 +246,9 @@ Scope {
                         id: placeholderBackground
                         anchors.centerIn: parent
                         color: Appearance.colors.colLayer0
-                        radius: root.popupRounding
-                        property real padding: 20
+                        radius: 26
+                        MediaGrip { placement: savedPosition; deck: playerColumnLayout }
+                        property real padding: 32
                         implicitWidth: placeholderLayout.implicitWidth + padding * 2
                         implicitHeight: placeholderLayout.implicitHeight + padding * 2
 
@@ -267,17 +276,17 @@ Scope {
         target: "mediaControls"
 
         function toggle(): void {
-            mediaControlsLoader.active = !mediaControlsLoader.active;
+            GlobalStates.mediaControlsOpen = !mediaControlsLoader.active;
             if (mediaControlsLoader.active)
                 Notifications.timeoutAll();
         }
 
         function close(): void {
-            mediaControlsLoader.active = false;
+            GlobalStates.mediaControlsOpen = false;
         }
 
         function open(): void {
-            mediaControlsLoader.active = true;
+            GlobalStates.mediaControlsOpen = true;
             Notifications.timeoutAll();
         }
     }
