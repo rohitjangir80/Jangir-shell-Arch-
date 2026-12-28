@@ -1,0 +1,6 @@
+#!/bin/bash
+address=$(hyprctl clients -j | python -c 'import sys,json;print(next((w["address"] for w in json.load(sys.stdin) if w["class"].startswith("brave-cinejoy.pk__-")),""))')
+if [[ "$address" =~ ^0x[0-9a-f]+$ ]]; then
+ exec hyprctl dispatch "hl.dsp.focus({window='address:$address'})"
+fi
+exec brave --app=https://cinejoy.pk/

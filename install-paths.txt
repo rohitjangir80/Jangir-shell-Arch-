@@ -28,4 +28,7 @@
 .config/okularrc
 .config/okularpartrc
 .local/bin/download-panel
+.local/bin/cinejoy-panel
+.local/share/applications/cinejoy-panel.desktop
+.local/share/icons/cinejoy-panel.svg
 .local/share/applications/local.jangir.Downloads.desktop

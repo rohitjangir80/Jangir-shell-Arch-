@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Cinejoy
+Exec=/home/jangir/.local/bin/cinejoy-panel
+Icon=/home/jangir/.local/share/icons/cinejoy-panel.svg
+StartupWMClass=brave-cinejoy.pk__-Default
+Terminal=false
+Categories=AudioVideo;Video;

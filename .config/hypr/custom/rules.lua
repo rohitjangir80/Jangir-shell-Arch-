@@ -25,3 +25,13 @@ hl.window_rule({
     rounding = 24, border_size = 2,
     border_color = "rgba(b9acffff) rgba(ffaccfff) 45deg rgba(b9acff55)",
 })
+
+-- Cinejoy
+hl.window_rule({
+    match = { class = "^brave-cinejoy[.]pk__-.*$" },
+    float = true, center = true,
+    size = {"(monitor_w*0.84)", "(monitor_h*0.84)"},
+    rounding = 24, border_size = 2,
+    border_color = "rgba(ffaf70ff) rgba(ff5387ff) rgba(ab71ffff) 45deg rgba(66456988)",
+    opacity = "1.0 override 1.0 override",
+})

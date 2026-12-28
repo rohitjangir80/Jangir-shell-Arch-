@@ -146,6 +146,8 @@ Based on [end-4's dots-hyprland](https://github.com/end-4/dots-hyprland) and [Qu
 
 ### Floating media controls
 
+Press **Super + Shift + M** to open Cinejoy in a floating Brave app window or focus it again. This requires the `brave` executable. **Super + Ctrl + M** toggles speaker mute.
+
 Press **Super + M** and drag the gradient handle above the player. Double-click the handle to restore the bar position. QuickShell saves the location in `~/.local/share/jangir-media.ini`.
 
 ### Optional BitChord theme

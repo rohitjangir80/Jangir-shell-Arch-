@@ -232,7 +232,7 @@ hl.bind("XF86AudioPlay", hl.dsp.exec_cmd("playerctl play-pause"), { locked = tru
 hl.bind("XF86AudioPause", hl.dsp.exec_cmd("playerctl play-pause"), { locked = true })
 hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SINK@ toggle"), { locked = true })
 hl.bind(
-	"SUPER + SHIFT + M",
+	"SUPER + CTRL + M",
 	hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_SINK@ toggle"),
 	{ locked = true, description = "Media: Toggle mute" }
 )
