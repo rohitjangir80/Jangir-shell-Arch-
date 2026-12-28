@@ -12,3 +12,4 @@ hl.bind("SUPER + SHIFT + D", hl.dsp.exec_cmd("$HOME/.local/bin/download-panel"),
 hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd("$HOME/.local/bin/battery-panel"), {description = "Toggle battery usage"})
 
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("$HOME/.local/bin/cinejoy-panel"), {description = "App: Cinejoy"})
+hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("gtk-launch bitchord"), {description = "App: BitChord"})

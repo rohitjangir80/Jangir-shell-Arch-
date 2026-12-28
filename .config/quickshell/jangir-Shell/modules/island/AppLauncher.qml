@@ -27,12 +27,29 @@ PanelWindow {
     WlrLayershell.keyboardFocus: opened ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     color: Qt.rgba(0.016,0.025,0.065,0.31 * reveal)
     property var recent: []
+    // Keep auxiliary tools searchable without filling the browsing list.
+    function browseApps(apps) {
+        const seen = new Set()
+        return apps.filter(app => {
+            const id = app.id.toLowerCase().replace(/\.desktop$/, "")
+            const name = app.name.trim().toLowerCase()
+            if (!name || /^(kcm_|okularapplication_|geoclue-|org\.kde\.plasma\.)|(-handler|urlhandler|_importer)$/.test(id)) return false
+            if (["assistant", "designer", "linguist", "qdbusviewer", "yad-settings",
+                 "yad-icon-browser", "thunar-settings", "thunar-volman-settings",
+                 "thunar-bulk-rename", "org.xfce.mousepad-settings", "gcr-viewer",
+                 "breezestyleconfig", "darklystyleconfig", "xfce4-about", "org.quickshell",
+                 "java-java-openjdk", "jconsole-java-openjdk", "jshell-java-openjdk"].includes(id)) return false
+            if (seen.has(name)) return false
+            seen.add(name)
+            return true
+        })
+    }
     readonly property var results: {
         const q = input.text.trim()
         if (q) return AppSearch.fuzzyQuery(q)
-        const order = recent.concat(["brave-browser","org.kde.dolphin","kitty","codium","spotify","cache-panel"])
+        const order = recent.concat(["brave-browser","org.kde.dolphin","kitty","codium","spotify","bitchord"])
         const rank = a => order.includes(a.id) ? order.indexOf(a.id) : 999
-        return Array.from(AppSearch.list).sort((a,b) => rank(a)-rank(b) || a.name.localeCompare(b.name))
+        return browseApps(Array.from(AppSearch.list)).sort((a,b) => rank(a)-rank(b) || a.name.localeCompare(b.name))
     }
     function launch(app) {
         if (!app) return
@@ -60,7 +77,7 @@ PanelWindow {
         anchors.fill: card
         anchors.margins: -18
         scale: card.scale
-        opacity: 0.84 * win.reveal
+        opacity: 0.32 * win.reveal
         visible: win.visible && win.reveal > 0
         enabled: false
         z: 1
@@ -84,7 +101,7 @@ PanelWindow {
         id: card
         anchors.centerIn: parent
         width: Math.min(456,parent.width-32)
-        height: Math.min(390,parent.height-32)
+        height: Math.min(442,parent.height-32)
         radius: 24
         anchors.verticalCenterOffset: 15 * (1 - win.reveal)
         scale: 0.945 + 0.055 * win.reveal
@@ -126,7 +143,7 @@ PanelWindow {
                 TapHandler { onTapped: GlobalStates.appsOpen = false }
             }
         }
-        Label { x: 23; y: 72; text: input.text ? "RESULTS" : "APPLICATIONS"; color: Theme.launcherAccent; font.pixelSize: 10; font.letterSpacing: 1.6; font.bold: true }
+        Label { x: 23; y: 72; text: input.text.trim() ? "RESULTS" : "APPLICATIONS"; color: Theme.launcherAccent; font.pixelSize: 10; font.letterSpacing: 1.6; font.bold: true }
         Label { anchors.right: parent.right; anchors.rightMargin: 24; y: 69; text: list.count; color: Theme.muted }
         ListView {
             id: list
@@ -144,7 +161,7 @@ PanelWindow {
                 Rectangle { x: 3; width: 3; height: 19; radius: 2; anchors.verticalCenter: parent.verticalCenter; color: Theme.launcherAccent }
             }
             boundsBehavior: Flickable.StopAtBounds
-            Label { anchors.centerIn: parent; visible: !list.count; text: "No matching applications"; color: Theme.muted }
+            Label { anchors.centerIn: parent; visible: !list.count; text: "No apps found. Try another name."; color: Theme.muted }
             delegate: Rectangle {
                 id: row
                 required property var modelData
@@ -156,15 +173,15 @@ PanelWindow {
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: win.launch(row.modelData) }
                 IconImage {
-                    x: 16; anchors.verticalCenter: parent.verticalCenter; implicitSize: 29
+                    x: 16; anchors.verticalCenter: parent.verticalCenter; implicitSize: 32
                     scale: row.active || hover.hovered ? 1.09 : 1
                     Behavior on scale { NumberAnimation { duration: 165; easing.type: Easing.OutBack } }
                     source: SystemAppearance.iconPath(row.modelData.icon || "application-x-executable","application-x-executable")
                 }
                 Column {
                     x: 57; width: parent.width-101; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Label { width: parent.width; text: row.modelData.name; font.pixelSize: 15; font.weight: Font.DemiBold }
-                    Label { width: parent.width; text: row.modelData.comment || row.modelData.genericName || ""; visible: !!text; color: Theme.alpha(Theme.foreground,0.68); font.pixelSize: 11 }
+                    Label { width: parent.width; text: row.modelData.name; font.pixelSize: 16; font.weight: Font.Medium }
+                    Label { width: parent.width; text: row.modelData.genericName || ""; visible: !!text && text !== row.modelData.name; color: Theme.alpha(Theme.foreground,0.68); font.pixelSize: 11 }
                 }
                 Widgets.MaterialSymbol { opacity: row.active ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 125 } } text: "keyboard_return"; iconSize: 21; color: Theme.launcherAccent; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter }
             }
