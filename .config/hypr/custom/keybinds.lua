@@ -13,3 +13,11 @@ hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd("$HOME/.local/bin/battery-panel"), {d
 
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("$HOME/.local/bin/cinejoy-panel"), {description = "App: Cinejoy"})
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("gtk-launch bitchord"), {description = "App: BitChord"})
+
+-- ASUS touchpad key
+local touchpadEnabled = true
+hl.bind("XF86TouchpadToggle", function()
+    touchpadEnabled = not touchpadEnabled
+    hl.device({ name = "asuf1204:00-2808:0202-touchpad", enabled = touchpadEnabled })
+    hl.exec_cmd("notify-send -t 1400 'Touchpad " .. (touchpadEnabled and "enabled" or "disabled") .. "'")
+end, { description = "Toggle built-in touchpad" })
