@@ -18,7 +18,7 @@ Item {
     readonly property real rimWidth: Config.options.background.widgets.glass.rimWidth
     readonly property real pull: Config.options.background.widgets.glass.pull
     readonly property real split: Config.options.background.widgets.glass.split
-    readonly property real haze: Config.options.background.widgets.glass.haze
+    property real haze: Config.options.background.widgets.glass.haze
     readonly property real vividness: Config.options.background.widgets.glass.vividness
     readonly property real sheen: Config.options.background.widgets.glass.sheen
     property real flareLeft: 0

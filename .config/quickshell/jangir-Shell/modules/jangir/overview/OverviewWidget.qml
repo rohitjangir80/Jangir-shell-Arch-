@@ -9,6 +9,7 @@ import Qt5Compat.GraphicalEffects
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
@@ -27,8 +28,18 @@ Item {
     property var windowAddresses: HyprlandData.addresses
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real scale: Config.options.overview.scale
-    property color activeBorderColor: Appearance.m3colors.darkmode ? "#92ddf0" : "#326da2"
-
+    readonly property color accent: Appearance.colors.colPrimary
+    readonly property color ink: Appearance.m3colors.darkmode ? "#f5f1ff" : "#201e30"
+    readonly property int captionHeight: workspaceImplicitWidth >= 88 ? 42 : 24
+    readonly property real stride: workspaceImplicitHeight + captionHeight + workspaceSpacing
+    function appName(w) {
+        if (!w) return "Empty"
+        const cls = w.class || w.initialClass || "Window"
+        const app = DesktopEntries.byId(cls) ?? DesktopEntries.byId(cls.toLowerCase())
+        if (app?.name) return app.name
+        const name = cls.split(".").pop().replace(/[-_]+/g," ")
+        return name.charAt(0).toUpperCase()+name.slice(1)
+    }
     property real workspaceImplicitWidth: (monitorData?.transform % 2 === 1) ? 
         ((monitor.height - monitorData?.reserved[0] - monitorData?.reserved[2]) * root.scale / monitor.scale) :
         ((monitor.width - monitorData?.reserved[0] - monitorData?.reserved[2]) * root.scale / monitor.scale)
@@ -38,12 +49,10 @@ Item {
     property real largeWorkspaceRadius: 19
     property real smallWorkspaceRadius: 17
 
-    property real workspaceNumberMargin: 80
-    property real workspaceNumberSize: 250 * monitor.scale
     property int workspaceZ: 0
     property int windowZ: 1
     property int windowDraggingZ: 99999
-    property real workspaceSpacing: 9
+    property real workspaceSpacing: 26
 
     property int draggingFromWorkspace: -1
     property int draggingTargetWorkspace: -1
@@ -69,93 +78,118 @@ Item {
         return (Config.options.overview.orderBottomUp ? Config.options.overview.rows - ri - 1 : ri) * Config.options.overview.columns + (Config.options.overview.orderRightLeft ? Config.options.overview.columns - ci - 1 : ci) + 1
     }
 
-    StyledRectangularShadow {
-        target: overviewBackground
-    }
-    Rectangle { // Background
+    Item {
         id: overviewBackground
-        WindowGlass {
-            anchors.fill: parent
-            glassEnabled: (parent?.color.a ?? 0) > 0
-            cardRadius: parent?.radius ?? 0
-            tint: parent?.color ?? 'transparent'
-        }
-        property real padding: 12
         anchors.fill: parent
         anchors.margins: Appearance.sizes.elevationMargin
+        implicitWidth: workspaceColumnLayout.implicitWidth + 20
+        implicitHeight: workspaceColumnLayout.implicitHeight + 38
 
-        implicitWidth: workspaceColumnLayout.implicitWidth + padding * 2
-        implicitHeight: workspaceColumnLayout.implicitHeight + padding * 2
-        radius: root.largeWorkspaceRadius + padding
-        color: Qt.alpha(Appearance.colors.colUiSurfaceContainer, 0.92)
-        border.color: Qt.alpha(root.activeBorderColor, 0.32)
-        Rectangle {
-            anchors.fill: parent
-            radius: parent.radius
-            gradient: Gradient {
-                orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#2056e3d2" }
-                GradientStop { position: 0.5; color: "#098daafb" }
-                GradientStop { position: 1; color: "#24bf8aea" }
-            }
-        }
-
-        Column { // Workspaces
+        Item { // Workspaces
             id: workspaceColumnLayout
 
             z: root.workspaceZ
             anchors.centerIn: parent
-            spacing: workspaceSpacing
-            
+            implicitWidth: Config.options.overview.columns * (root.workspaceImplicitWidth + root.workspaceSpacing) - root.workspaceSpacing
+            implicitHeight: Config.options.overview.rows * root.stride - root.workspaceSpacing
+
             Repeater {
                 model: Config.options.overview.rows
-                delegate: Row {
+                delegate: Item {
                     id: row
                     required property int index
-                    spacing: workspaceSpacing
+                    width: workspaceColumnLayout.width
+                    height: root.workspaceImplicitHeight
+                    y: index * root.stride
 
                     Repeater { // Workspace repeater
                         model: Config.options.overview.columns
-                        Rectangle { // Workspace
+                        Item {
                             id: workspace
                             required property int index
-                            property int colIndex: index
-                            property int workspaceValue: root.workspaceGroup * root.workspacesShown + getWsInCell(row.index, colIndex)
+                            x: index * (root.workspaceImplicitWidth + root.workspaceSpacing)
+                            readonly property int workspaceValue: root.workspaceGroup * root.workspacesShown + root.getWsInCell(row.index,index)
                             readonly property bool selected: workspaceValue === root.effectiveActiveWorkspaceId
-                            readonly property color tone: ["#66daca", "#8dafff", "#c09afb", "#f4a6bc", "#f7c385"][index % 5]
-                            property color defaultWorkspaceColor: Qt.tint(Appearance.colors.colSurfaceContainerLow, Qt.alpha(tone, selected ? 0.22 : 0.095))
-                            property color hoveredWorkspaceColor: ColorUtils.mix(defaultWorkspaceColor, Appearance.colors.colLayer1Hover, 0.1)
-                            property color hoveredBorderColor: Appearance.colors.colLayer2Hover
+                            readonly property var apps: (root.windows ?? []).filter(w => w.workspace?.id === workspaceValue).sort((a,b) => a.focusHistoryID-b.focusHistoryID)
+                            readonly property bool lit: selected || hoveredWhileDragging
+                            readonly property color labelInk: lit ? Appearance.colors.colOnPrimary : root.ink
                             property bool hoveredWhileDragging: false
-
-                            implicitWidth: root.workspaceImplicitWidth
-                            implicitHeight: root.workspaceImplicitHeight
-                            color: hoveredWhileDragging ? hoveredWorkspaceColor : workspaceArea.containsMouse ? Qt.tint(defaultWorkspaceColor, Qt.alpha(tone, 0.15)) : defaultWorkspaceColor
-                            Behavior on color { ColorAnimation { duration: 160 } }
-                            property bool workspaceAtLeft: colIndex === 0
-                            property bool workspaceAtRight: colIndex === Config.options.overview.columns - 1
-                            property bool workspaceAtTop: row.index === 0
-                            property bool workspaceAtBottom: row.index === Config.options.overview.rows - 1
-                            topLeftRadius: (workspaceAtLeft && workspaceAtTop) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                            topRightRadius: (workspaceAtRight && workspaceAtTop) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                            bottomLeftRadius: (workspaceAtLeft && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                            bottomRightRadius: (workspaceAtRight && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                            border.width: 2
-                            border.color: hoveredWhileDragging ? hoveredBorderColor : Qt.alpha(tone, workspaceArea.containsMouse ? 0.55 : 0.12)
-
-                            StyledText {
-                                anchors.centerIn: parent
-                                text: String(workspace.workspaceValue).padStart(2, "0")
-                                font {
-                                    pixelSize: root.workspaceNumberSize * root.scale
-                                    weight: Font.DemiBold
-                                    family: Appearance.font.family.expressive
-                                }
-                                color: Qt.alpha(Appearance.colors.colOnLayer1, workspace.selected ? 0.58 : 0.33)
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
+                            width: root.workspaceImplicitWidth
+                            height: root.workspaceImplicitHeight + root.captionHeight
+                            HoverHandler { id: hover }
+                            StyledRectangularShadow { target: album }
+                            Rectangle {
+                                id: album
+                                anchors.fill: parent
+                                anchors.margins: hover.hovered ? -7 : -4
+                                Behavior on anchors.margins { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
+                                radius: 21
+                                color: workspace.lit ? root.accent : Qt.tint(Appearance.m3colors.darkmode ? "#191924" : "#faf8ff",Qt.alpha(root.accent,0.11))
+                                Behavior on color { ColorAnimation { duration: 190 } }
                             }
-
+                            ClippingRectangle {
+                                width: parent.width
+                                height: root.workspaceImplicitHeight
+                                radius: 17
+                                color: Appearance.colors.colLayer0
+                                Image {
+                                    anchors.fill: parent
+                                    source: Config.options.background.wallpaperPath
+                                    sourceSize.width: Math.ceil(workspace.width*1.25)
+                                    asynchronous: true
+                                    fillMode: Image.PreserveAspectCrop
+                                    scale: hover.hovered ? 1.12 : 1
+                                    Behavior on scale { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                                }
+                                Rectangle {
+                                    anchors.fill: parent
+                                    color: workspace.apps.length ? "#30151522" : "#59151522"
+                                }
+                                Rectangle {
+                                    visible: !workspace.apps.length
+                                    anchors.centerIn: parent
+                                    width: Math.min(43,parent.height*0.5)
+                                    height: width
+                                    radius: width/2
+                                    color: "#55ffffff"
+                                    MaterialSymbol {
+                                        anchors.centerIn: parent
+                                        text: "add"; iconSize: parent.width*0.63; color: "white"
+                                    }
+                                }
+                            }
+                            RowLayout {
+                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 7; rightMargin: 8 }
+                                height: root.captionHeight-3
+                                spacing: 10
+                                StyledText {
+                                    text: String(workspace.workspaceValue).padStart(2,"0")
+                                    font.pixelSize: root.captionHeight > 30 ? 21 : 12
+                                    font.weight: Font.Bold
+                                    color: workspace.labelInk
+                                }
+                                StyledText {
+                                    Layout.fillWidth: true
+                                    visible: workspace.width >= 100
+                                    text: root.appName(workspace.apps[0])
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                    font.pixelSize: 14
+                                    color: Qt.alpha(workspace.labelInk,0.9)
+                                }
+                                StyledText {
+                                    visible: workspace.width > 145 && workspace.apps.length > 1
+                                    text: "+"+(workspace.apps.length-1)
+                                    color: workspace.labelInk
+                                    font.pixelSize: 12
+                                }
+                                MaterialSymbol {
+                                    visible: workspace.width > 125
+                                    text: workspace.selected ? "radio_button_checked" : "north_east"
+                                    iconSize: 17
+                                    color: Qt.alpha(workspace.labelInk,workspace.selected || hover.hovered ? 1 : 0.45)
+                                }
+                            }
                             MouseArea {
                                 id: workspaceArea
                                 hoverEnabled: true
@@ -215,6 +249,7 @@ Item {
                     property var address: `0x${modelData.HyprlandToplevel.address}`
                     toplevel: modelData
                     monitorData: this.monitor
+                    iconToWindowRatio: centerIcons ? 0.23 : 0.15
                     scale: root.scale
                     widgetMonitor: HyprlandData.monitors.find(m => m.id == root.monitor.id)
                     windowData: windowByAddress[address]
@@ -229,7 +264,7 @@ Item {
                     property int workspaceColIndex: getWsColumn(windowData?.workspace.id)
                     property int workspaceRowIndex: getWsRow(windowData?.workspace.id)
                     xOffset: (root.workspaceImplicitWidth + workspaceSpacing) * workspaceColIndex
-                    yOffset: (root.workspaceImplicitHeight + workspaceSpacing) * workspaceRowIndex
+                    yOffset: root.stride * workspaceRowIndex
                     property real xWithinWorkspaceWidget: Math.max((windowData?.at[0] - (monitor?.x ?? 0) - monitorData?.reserved[0]) * root.scale, 0)
                     property real yWithinWorkspaceWidget: Math.max((windowData?.at[1] - (monitor?.y ?? 0) - monitorData?.reserved[1]) * root.scale, 0)
 
@@ -305,7 +340,7 @@ Item {
                                     const targetColIndex = getWsColumn(targetWorkspace)
                                     const targetRowIndex = getWsRow(targetWorkspace)
                                     const targetXOffset = (root.workspaceImplicitWidth + workspaceSpacing) * targetColIndex
-                                    const targetYOffset = (root.workspaceImplicitHeight + workspaceSpacing) * targetRowIndex
+                                    const targetYOffset = root.stride * targetRowIndex
                                     // Check if target workspace will have other windows
                                     var otherWinCount = 0
                                     var toplevels = ToplevelManager.toplevels.values
@@ -332,7 +367,7 @@ Item {
                                     const targetColIndex = getWsColumn(targetWorkspace)
                                     const targetRowIndex = getWsRow(targetWorkspace)
                                     const targetXOffset = (root.workspaceImplicitWidth + workspaceSpacing) * targetColIndex
-                                    const targetYOffset = (root.workspaceImplicitHeight + workspaceSpacing) * targetRowIndex
+                                    const targetYOffset = root.stride * targetRowIndex
                                     window.x = targetXOffset + percentageX * root.workspaceImplicitWidth
                                     window.y = targetYOffset + percentageY * root.workspaceImplicitHeight
                                 }
@@ -369,54 +404,6 @@ Item {
                 }
             }
 
-            Rectangle { // Focused workspace indicator
-                id: focusedWorkspaceIndicator
-                property int rowIndex: getWsRow(root.effectiveActiveWorkspaceId)
-                property int colIndex: getWsColumn(root.effectiveActiveWorkspaceId)
-                x: (root.workspaceImplicitWidth + workspaceSpacing) * colIndex
-                y: (root.workspaceImplicitHeight + workspaceSpacing) * rowIndex
-                z: root.windowZ
-                width: root.workspaceImplicitWidth
-                height: root.workspaceImplicitHeight
-                color: "transparent"
-                property bool workspaceAtLeft: colIndex === 0
-                property bool workspaceAtRight: colIndex === Config.options.overview.columns - 1
-                property bool workspaceAtTop: rowIndex === 0
-                property bool workspaceAtBottom: rowIndex === Config.options.overview.rows - 1
-                topLeftRadius: (workspaceAtLeft && workspaceAtTop) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                topRightRadius: (workspaceAtRight && workspaceAtTop) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                bottomLeftRadius: (workspaceAtLeft && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                bottomRightRadius: (workspaceAtRight && workspaceAtBottom) ? root.largeWorkspaceRadius : root.smallWorkspaceRadius
-                border.width: 2
-                border.color: root.activeBorderColor
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.bottom: parent.bottom
-                    anchors.bottomMargin: 4
-                    width: Math.min(44, parent.width * 0.28)
-                    height: 4
-                    radius: 2
-                    color: root.activeBorderColor
-                }
-                Behavior on x {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                Behavior on y {
-                    animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-                }
-                Behavior on topLeftRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on topRightRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on bottomLeftRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-                Behavior on bottomRightRadius {
-                    animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
-                }
-            }
         }
     }
 }

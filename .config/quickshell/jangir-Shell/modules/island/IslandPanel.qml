@@ -73,7 +73,7 @@ PanelWindow {
         function close(): void { panel.closeControls() }
     }
     readonly property int compactWidth: Math.ceil((bar.requiredWidth + 40) / 16) * 16
-    readonly property int openWidth: Math.min(screen.width - 20, 488)
+    readonly property int openWidth: Math.min(screen.width - 20, Config.options.sidebar.quickSliders.enable && prefs.panelLayout === "split" && renderedPage === "controls" && !controls.editMode && prefs.enabled ? 610 : 488)
     // Keep the layer surface stable. Only the visible portion accepts pointer input.
     implicitWidth: Math.min(screen.width, Math.max(768, openWidth))
     implicitHeight: Math.min(screen.height - 16, 1040)
@@ -107,7 +107,7 @@ PanelWindow {
     function closeControls() { GlobalStates.sidebarRightOpen = false }
     function showSettings() {
         closeControls()
-        GlobalStates.dashboardPage = 4
+        GlobalStates.dashboardPage = 0
         GlobalStates.settingsOpen = true
     }
     onExpandedChanged: {
@@ -168,14 +168,14 @@ PanelWindow {
         clip: true
         readonly property real restRadius: Theme.finish?.radius ?? 20
         radius: restRadius + panel.expansion * ((Theme.panelSkin ? Theme.panelSkin.radius + 7 : Theme.finish ? restRadius + 6 : 28) - restRadius)
-        color: Theme.alpha(Theme.background, panel.prefs.translucent ? 0.92 + 0.05 * panel.expansion : 1)
+        color: Theme.background
         border.width: 1
         border.color: Theme.alpha(panel.rim, Theme.finish ? 0.57 : 0.42)
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
             radius: parent.radius
-            visible: !!Theme.panelSkin
+            visible: false
             opacity: panel.expansion
             gradient: Gradient {
                 GradientStop { position: 0; color: Theme.alpha(Theme.panelAccent, Theme.panelSkin?.wash ?? 0) }
@@ -188,7 +188,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.margins: 1
             radius: parent.radius
-            opacity: Theme.panelSkin ? 1 - panel.expansion : 1
+            opacity: 0
             gradient: Gradient {
                 orientation: Theme.finish && Theme.style !== "glacier" ? Gradient.Horizontal : Gradient.Vertical
                 GradientStop { position: 0; color: Theme.alpha(Theme.edge, Theme.finish ? 0.26 - panel.expansion * 0.12 : 0.12) }
@@ -306,6 +306,7 @@ PanelWindow {
             }
             Controls.SidebarRightContent {
                 id: controls
+                islandControls: true
                 anchors.fill: parent
                 anchors.topMargin: 42
                 sidebarWidth: width

@@ -1,0 +1,51 @@
+@-moz-document url("chrome://browser/content/browser.xhtml") {
+  :root:not([privatebrowsingmode]) {
+    color-scheme: dark !important;
+    --zen-border-radius: 15px !important;
+    --zen-main-browser-background: radial-gradient(ellipse at 0% 0%, #493657, transparent 52%), radial-gradient(ellipse at 10% 110%, #224449, transparent 48%), #181723 !important;
+    --zen-main-browser-background-toolbar: var(--zen-main-browser-background) !important;
+    --zen-themed-toolbar-bg-transparent: #211e30 !important;
+    --zen-primary-color: #cbb4ff !important;
+    --zen-colors-primary: #423957 !important;
+    --zen-colors-secondary: #342e46 !important;
+    --zen-colors-tertiary: #211e30 !important;
+    --toolbar-color: #f6eefc !important;
+    --lwt-text-color: #f6eefc !important;
+    --toolbarbutton-hover-background: #ddceff22 !important;
+    --toolbarbutton-active-background: #ddceff38 !important;
+    --toolbarbutton-border-radius: 11px !important;
+    --tab-border-radius: 12px !important;
+    --panel-background: #272337 !important;
+    --panel-color: #f6eefc !important;
+    --panel-border-radius: 17px !important;
+    --urlbarView-highlight-background: #463853 !important;
+    --urlbarView-highlight-color: #fff5fe !important;
+  }
+  :root:not([privatebrowsingmode]) :is(#navigator-toolbox, #urlbar, .tab-label, panelview) {
+    font-family: "Outfit", sans-serif !important;
+  }
+  :root:not([privatebrowsingmode]) .tab-background {
+    border-radius: 12px !important;
+    transition: background-color 170ms, box-shadow 220ms !important;
+  }
+  :root:not([privatebrowsingmode]) .tabbrowser-tab:is([selected],[visuallyselected]) .tab-background {
+    background: linear-gradient(110deg,#c3a4ff45,#fcacca24 66%,#8fe6da22) !important;
+    box-shadow: 0 4px 14px #100b201f !important;
+  }
+  :root:not([privatebrowsingmode]) .tabbrowser-tab[soundplaying] .tab-label { color: #9defda !important; }
+  :root:not([privatebrowsingmode]) #urlbar { color: #f8f0ff !important; }
+  :root:not([privatebrowsingmode]) #urlbar-background {
+    background: #191725df !important;
+    border-radius: 16px !important;
+    transition: box-shadow 200ms !important;
+  }
+  :root:not([privatebrowsingmode]) #urlbar[focused] #urlbar-background {
+    background: #242034 !important;
+    box-shadow: 0 14px 38px #0f0b2166 !important;
+  }
+  :root:not([privatebrowsingmode]) .urlbarView-row-inner { border-radius: 11px !important; }
+  @media (prefers-reduced-motion: no-preference) {
+    .tabbrowser-tab .tab-icon-image { transition: transform 200ms ease !important; }
+    .tabbrowser-tab:hover .tab-icon-image { transform: translateY(-1px) rotate(-7deg); }
+  }
+}

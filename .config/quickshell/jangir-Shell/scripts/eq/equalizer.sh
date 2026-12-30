@@ -59,6 +59,20 @@ cmd="${1:-}"; arg1="${2:-}"; arg2="${3:-}"
 
 mkdir -p "$STATE_DIR"
 STATE_FILE="$STATE_DIR/eq_state.json"
+exec 9>"$STATE_DIR/.eq.lock"
+case "$cmd" in
+    snapshot|get|set_band|set_preamp|set_dim|save|preview|revert_preview|preset|save_custom|create_preset|set_active_preset) flock 9 || exit 1 ;;
+esac
+if [ ! -f "$STATE_FILE" ]; then
+    echo '{"b1": 0, "b2": 0, "b3": 0, "b4": 0, "b5": 0, "b6": 0, "b7": 0, "b8": 0, "b9": 0, "b10": 0, "preset": "Flat", "preamp": 0, "dim": 0.3, "pending": false}' > "$STATE_FILE"
+fi
+# One complete snapshot per settled edit, including immediate Save clicks.
+if [[ ${1:-} == snapshot ]]; then
+    jq -ce --argjson mix "$2" '. * $mix | .pending=true' "$STATE_FILE" > "$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE" || exit 1
+    shift 2
+    cmd="$1"; arg1="${2:-}"; arg2="${3:-}"
+fi
+space=$(jq -r '.space // 0' "$STATE_FILE" 2>/dev/null || echo 0)
 
 # EasyEffects >= 8.0 (Qt/Kirigami port) moved presets from
 # ~/.config/easyeffects/output to $XDG_DATA_HOME/easyeffects/output
@@ -142,9 +156,6 @@ if [ ! -f "$ACTIVE_PRESET_FILE" ]; then
     echo 'output' > "$ACTIVE_PRESET_FILE"
 fi
 
-if [ ! -f "$STATE_FILE" ]; then
-    echo '{"b1": 0, "b2": 0, "b3": 0, "b4": 0, "b5": 0, "b6": 0, "b7": 0, "b8": 0, "b9": 0, "b10": 0, "preset": "Flat", "preamp": 0, "dim": 0.3, "pending": false}' > "$STATE_FILE"
-fi
 
 apply_custom_preset() {
     local name="$1"
@@ -159,8 +170,8 @@ apply_custom_preset() {
     case "$current_preamp" in ''|null) current_preamp=0 ;; esac
     current_dim=$(jq -r '.dim // 0.3' "$STATE_FILE" 2>/dev/null)
     case "$current_dim" in ''|null) current_dim=0.3 ;; esac
-    echo "$vals" | jq -c '{b1:.b1,b2:.b2,b3:.b3,b4:.b4,b5:.b5,b6:.b6,b7:.b7,b8:.b8,b9:.b9,b10:.b10,preset:$name,preamp:($preamp|tonumber),dim:($dim|tonumber),pending:false}' \
-        --arg name "$name" --arg preamp "$current_preamp" --arg dim "$current_dim" > "$STATE_FILE"
+    echo "$vals" | jq -c '{b1:.b1,b2:.b2,b3:.b3,b4:.b4,b5:.b5,b6:.b6,b7:.b7,b8:.b8,b9:.b9,b10:.b10,preset:$name,preamp:($preamp|tonumber),dim:($dim|tonumber),space:$space,pending:false}' \
+        --arg name "$name" --arg preamp "$current_preamp" --arg dim "$current_dim" --argjson space "$space" > "$STATE_FILE"
     apply_eq
 }
 
@@ -242,25 +253,26 @@ state_json, preset_path, write_path, force_create = sys.argv[1], sys.argv[2], sy
 
 try:
     data = json.loads(state_json)
-    # 10 user-facing sliders -> spread across a 32-band IIR equalizer,
-    # same mapping Serpantinum uses so presets/behaviour stay identical.
-    slider_map = { 0:0, 1:3, 2:6, 3:9, 4:12, 5:15, 6:18, 7:21, 8:24, 9:27 }
-    freqs = [32, 40, 50, 63, 80, 100, 125, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000, 22000, 24000, 24000]
-    gains = [float(data['b1']), float(data['b2']), float(data['b3']), float(data['b4']), float(data['b5']), float(data['b6']), float(data['b7']), float(data['b8']), float(data['b9']), float(data['b10'])]
-    # Master gain layered on top of the 10 bands - compensates for
-    # headroom lost when several bands are boosted, instead of just
-    # clipping. Falls back to 0 for state files saved before this existed.
-    preamp = float(data.get('preamp', 0))
-    bands = {}
-    for i in range(32):
-        freq = freqs[i] if i < len(freqs) else 20000.0
-        gain = 0.0
-        for s_idx, b_idx in slider_map.items():
-            if i == b_idx:
-                gain = gains[s_idx]
-                break
-        bands[f'band{i}'] = { 'frequency': freq, 'gain': gain, 'type': 'Bell', 'mode': 'RLC (BT)', 'mute': False, 'q': 1.0, 'solo': False, 'width': 4.0, 'slope': 'x1' }
-    eq_block = { 'balance': 0.0, 'bypass': False, 'input-gain': 0.0, 'output-gain': preamp, 'left': bands, 'right': bands, 'mode': 'IIR', 'num-bands': 32, 'split-channels': False }
+    import math
+    freqs = [32,63,125,250,500,1000,2000,4000,8000,16000]
+    gains = [max(-12,min(12,float(data[f'b{i+1}']))) for i in range(10)]
+    preamp = max(-12,min(0,float(data.get('preamp',0))))
+    space = max(0,min(3,int(data.get('space',0))))
+    # Estimate the combined octave bell response, counting boosts only.
+    # Leave another 2 dB for transients and 3 dB for the wet return.
+    q = 1.414
+    def boost(f):
+        total = 0
+        for fc,g in zip(freqs,gains):
+            if g <= 0: continue
+            a = 10**(g/20)
+            x = (q*(f/fc-fc/f))**2
+            total += 10*math.log10((x+a)/(x+1/a))
+        return total
+    peak = max(boost(20*2**(n/48)) for n in range(481))
+    trim = math.ceil(peak*10)/10 + (2 if peak else 0) + (3 if space else 0)
+    bands = {f'band{i}': {'frequency': freq,'gain': gains[i],'type':'Bell','mode':'RLC (BT)','mute':False,'q':q,'solo':False,'width':4.0,'slope':'x1'} for i,freq in enumerate(freqs)}
+    eq_block = {'balance':0.0,'bypass':False,'input-gain':-trim,'output-gain':preamp,'left':bands,'right':bands,'mode':'IIR','num-bands':10,'split-channels':False}
 
     try:
         with open(preset_path) as f:
@@ -322,6 +334,19 @@ try:
     if 'equalizer' in output and eq_key != 'equalizer':
         del output['equalizer']
 
+    # Only replace the reverb instance previously created here.
+    owned = output.get(eq_key, {}).get('jangir-reverb')
+    if owned and owned.startswith('reverb#'):
+        plugins_order[:] = [k for k in plugins_order if k != owned]
+        output.pop(owned, None)
+    if space:
+        room, decay, level, delay = [('Small',0.55,-21,8),('Medium',1.35,-17,18),('Large',2.6,-15,30)][space-1]
+        key = next(f'reverb#{n}' for n in range(100) if f'reverb#{n}' not in output and f'reverb#{n}' not in plugins_order)
+        eq_block['jangir-reverb'] = key
+        eq_block['jangir-space'] = space
+        plugins_order.insert(plugins_order.index(eq_key)+1,key)
+        output[key] = {'bypass':False,'input-gain':0.0,'output-gain':0.0,'dry':0.0,'amount':level,'room-size':room,'decay-time':decay,'predelay':delay,'bass-cut':220,'treble-cut':7500,'hf-damp':5500,'diffusion':0.65}
+    plugins_order[:] = list(dict.fromkeys(plugins_order))
     output[eq_key] = eq_block
 
     # Write atomically: EasyEffects watches this file (and reads it as a
@@ -351,9 +376,10 @@ except Exception:
         echo 'true' > "$NEEDS_SAVE_FILE"
         return 0
     fi
+    [ "$py_status" -eq 0 ] || return 1
     echo 'false' > "$NEEDS_SAVE_FILE"
 
-    easyeffects -l "$write_name" >/dev/null 2>&1 &
+    easyeffects -l "$write_name" 9>&- >/dev/null 2>&1 &
 }
 
 # Live-preview variant of apply_eq() - merges the current slider state into
@@ -411,19 +437,19 @@ eq_block = output[eq_key]
 bands_src = eq_block.get('left', {})
 bands = []
 for s_idx in range(10):
-    b_idx = slider_map[s_idx]
+    b_idx = s_idx if eq_block.get('num-bands') == 10 else slider_map[s_idx]
     band = bands_src.get(f'band{b_idx}', {})
     bands.append(band.get('gain', 0))
 preamp = eq_block.get('output-gain', 0)
-print(json.dumps({'bands': bands, 'preamp': preamp}))
+print(json.dumps({'bands': bands, 'preamp': preamp, 'space':eq_block.get('jangir-space',0)}))
 " "$active_preset_path")
 
     tmp=$(cat "$STATE_FILE")
     updated=$(echo "$tmp" | jq -c --argjson r "$restored" \
-        '.b1=($r.bands[0]|tostring) | .b2=($r.bands[1]|tostring) | .b3=($r.bands[2]|tostring) | .b4=($r.bands[3]|tostring) | .b5=($r.bands[4]|tostring) | .b6=($r.bands[5]|tostring) | .b7=($r.bands[6]|tostring) | .b8=($r.bands[7]|tostring) | .b9=($r.bands[8]|tostring) | .b10=($r.bands[9]|tostring) | .preamp=($r.preamp|tostring) | .preset="Custom" | .pending=false')
+        '.b1=($r.bands[0]|tostring) | .b2=($r.bands[1]|tostring) | .b3=($r.bands[2]|tostring) | .b4=($r.bands[3]|tostring) | .b5=($r.bands[4]|tostring) | .b6=($r.bands[5]|tostring) | .b7=($r.bands[6]|tostring) | .b8=($r.bands[7]|tostring) | .b9=($r.bands[8]|tostring) | .b10=($r.bands[9]|tostring) | .space=($r.space // 0) | .preamp=($r.preamp|tostring) | .preset="Custom" | .pending=false')
     echo "$updated" > "$STATE_FILE"
 
-    easyeffects -l "$active_preset" >/dev/null 2>&1 &
+    easyeffects -l "$active_preset" 9>&- >/dev/null 2>&1 &
 }
 
 save_preset() {
@@ -433,8 +459,8 @@ save_preset() {
     current_dim=$(jq -r '.dim // 0.3' "$STATE_FILE" 2>/dev/null)
     case "$current_dim" in ''|null) current_dim=0.3 ;; esac
     jq -n -c --arg b1 "$1" --arg b2 "$2" --arg b3 "$3" --arg b4 "$4" --arg b5 "$5" \
-          --arg b6 "$6" --arg b7 "$7" --arg b8 "$8" --arg b9 "$9" --arg b10 "${10}" --arg p "${11}" --arg preamp "$current_preamp" --arg dim "$current_dim" \
-       '{"b1": $b1, "b2": $b2, "b3": $b3, "b4": $b4, "b5": $b5, "b6": $b6, "b7": $b7, "b8": $b8, "b9": $b9, "b10": $b10, "preset": $p, "preamp": ($preamp|tonumber), "dim": ($dim|tonumber), "pending": false}' > "$STATE_FILE"
+          --arg b6 "$6" --arg b7 "$7" --arg b8 "$8" --arg b9 "$9" --arg b10 "${10}" --arg p "${11}" --arg preamp "$current_preamp" --arg dim "$current_dim" --argjson space "$space" \
+       '{"b1": $b1, "b2": $b2, "b3": $b3, "b4": $b4, "b5": $b5, "b6": $b6, "b7": $b7, "b8": $b8, "b9": $b9, "b10": $b10, "preset": $p, "preamp": ($preamp|tonumber), "dim": ($dim|tonumber), "space": $space, "pending": false}' > "$STATE_FILE"
 }
 
 case "$cmd" in

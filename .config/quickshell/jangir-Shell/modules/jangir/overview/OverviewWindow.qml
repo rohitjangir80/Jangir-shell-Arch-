@@ -88,7 +88,7 @@ Item { // Window
     y: initY
     width: targetWindowWidth
     height: targetWindowHeight
-    opacity: windowData.monitor == widgetMonitorId ? 1 : 0.4
+    opacity: 1
 
     property real topLeftRadius
     property real topRightRadius
@@ -108,11 +108,11 @@ Item { // Window
     }
 
     Behavior on x {
-        enabled: !window.Drag.active && !window.dragging
+        enabled: !root.Drag.active && !root.dragging
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
     Behavior on y {
-        enabled: !window.Drag.active && !window.dragging
+        enabled: !root.Drag.active && !root.dragging
         animation: Appearance.animation.elementMoveEnter.numberAnimation.createObject(this)
     }
     Behavior on width {
@@ -126,10 +126,64 @@ Item { // Window
         id: windowPreview
         anchors.fill: parent
 
-        SmoothScreencopyView {
+        // A hidden workspace can stop supplying frames after a tile resize.
+        // Retain a small GPU texture for this window until the overview closes.
+        Rectangle {
             anchors.fill: parent
-            captureSource: GlobalStates.overviewOpen ? root.toplevel : null
+            color: Qt.alpha(Appearance.colors.colLayer0, 1)
+        }
+        ShaderEffectSource {
+            id: lastFrame
+            anchors.fill: parent
+            sourceItem: capture
+            live: false
+            smooth: true
+            textureSize: Qt.size(backup.frameWidth, backup.frameHeight)
+            visible: backup.saved
+        }
+        SmoothScreencopyView {
+            id: capture
+            anchors.fill: parent
+            captureSource: reconnect.running ? null : root.toplevel
             live: true
+            onHasContentChanged: if (hasContent && !backup.saved) backup.restart()
+        }
+        // Hyprland can end the stream while retiling an inactive workspace.
+        // Restart once after geometry settles, keeping the backup during the gap.
+        Timer {
+            id: reconnect
+            interval: 40
+        }
+        Timer {
+            id: settle
+            interval: 320
+            onTriggered: if (GlobalStates.overviewOpen && root.toplevel) reconnect.restart()
+        }
+        Connections {
+            target: root
+            function onToplevelChanged() {
+                backup.saved = false
+                backup.restart()
+            }
+            function onTargetWindowWidthChanged() { if (backup.saved) settle.restart() }
+            function onTargetWindowHeightChanged() { if (backup.saved) settle.restart() }
+        }
+        property int workspaceId: root.windowData?.workspace?.id ?? -1
+        onWorkspaceIdChanged: if (backup.saved) settle.restart()
+        Timer {
+            id: backup
+            property bool saved: false
+            property int frameWidth: 1
+            property int frameHeight: 1
+            interval: 120
+            running: true
+            onTriggered: {
+                if (saved || !capture.hasContent || capture.width < 1 || capture.height < 1) return
+                frameWidth = Math.max(1, Math.round(capture.width))
+                frameHeight = Math.max(1, Math.round(capture.height))
+                saved = true
+                lastFrame.scheduleUpdate()
+            }
         }
 
         // Color overlay for interactions

@@ -14,9 +14,14 @@ import "."
 PanelWindow {
     id: win
     readonly property bool opened: GlobalStates.appsOpen
+    readonly property string motion: Config.options.search.launcherMotion
+    readonly property string layoutMode: Config.options.search.launcherStyle
+    readonly property bool grid: layoutMode === "grid"
+    readonly property bool spotlight: layoutMode === "spotlight" && width > 640
+    readonly property bool compact: layoutMode === "compact"
     property real reveal: opened ? 1 : 0
     Behavior on reveal {
-        NumberAnimation { duration: win.opened ? 210 : 125; easing.type: Easing.OutCubic }
+        NumberAnimation { duration: win.motion === "instant" ? 0 : win.opened ? 340 : 185; easing.type: win.opened ? Easing.OutQuart : Easing.InCubic }
     }
     visible: opened || reveal > 0
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
@@ -76,8 +81,7 @@ PanelWindow {
         id: orbit
         anchors.fill: card
         anchors.margins: -18
-        scale: card.scale
-        opacity: 0.32 * win.reveal
+        opacity: 0.32 * Math.pow(win.reveal, 6)
         visible: win.visible && win.reveal > 0
         enabled: false
         z: 1
@@ -100,11 +104,25 @@ PanelWindow {
     Rectangle {
         id: card
         anchors.centerIn: parent
-        width: Math.min(456,parent.width-32)
-        height: Math.min(442,parent.height-32)
+        width: Math.min(win.grid ? 586 : win.spotlight ? 680 : win.compact ? 386 : 456,parent.width-32)
+        height: Math.min(win.grid ? 510 : win.compact ? 362 : 442,parent.height-32)
         radius: 24
-        anchors.verticalCenterOffset: 15 * (1 - win.reveal)
-        scale: 0.945 + 0.055 * win.reveal
+        transform: [
+            Rotation {
+                origin.x: card.width/2; origin.y: 0
+                axis { x: 1; y: 0; z: 0 }
+                angle: win.motion === "fold" ? -68*(1-win.reveal) : 0
+            },
+            Scale {
+                origin.x: card.width/2; origin.y: card.height/2
+                xScale: win.motion === "bloom" ? 0.68+0.32*win.reveal : win.motion === "fold" ? 0.9+0.1*win.reveal : 1
+                yScale: xScale
+            },
+            Translate {
+                x: win.motion === "glide" ? -145*(1-win.reveal) : 0
+                y: win.motion === "lift" ? 100*(1-win.reveal) : win.motion === "fold" ? -24*(1-win.reveal) : 0
+            }
+        ]
         opacity: win.reveal
         enabled: win.opened
         layer.enabled: win.reveal < 1
@@ -131,9 +149,11 @@ PanelWindow {
                 Label { visible: !input.text; text: "Search applications"; font.pixelSize: 17; color: Theme.muted }
                 onTextChanged: { list.currentIndex = 0; list.positionViewAtBeginning() }
                 Keys.onEscapePressed: GlobalStates.appsOpen = false
-                Keys.onDownPressed: list.incrementCurrentIndex()
-                Keys.onUpPressed: list.decrementCurrentIndex()
-                Keys.onTabPressed: list.incrementCurrentIndex()
+                Keys.onDownPressed: list.moveCurrentIndexDown()
+                Keys.onUpPressed: list.moveCurrentIndexUp()
+                Keys.onTabPressed: list.currentIndex = (list.currentIndex+1)%Math.max(1,list.count)
+                Keys.onLeftPressed: event => { if (win.grid && !input.text) { list.moveCurrentIndexLeft() } else { event.accepted=false } }
+                Keys.onRightPressed: event => { if (win.grid && !input.text) { list.moveCurrentIndexRight() } else { event.accepted=false } }
                 onAccepted: win.launch(win.results[Math.max(0,list.currentIndex)])
             }
             Rectangle {
@@ -145,12 +165,29 @@ PanelWindow {
         }
         Label { x: 23; y: 72; text: input.text.trim() ? "RESULTS" : "APPLICATIONS"; color: Theme.launcherAccent; font.pixelSize: 10; font.letterSpacing: 1.6; font.bold: true }
         Label { anchors.right: parent.right; anchors.rightMargin: 24; y: 69; text: list.count; color: Theme.muted }
-        ListView {
+        Rectangle {
+            visible: win.spotlight
+            x: 11; y: 94; width: 202; height: parent.height-130
+            radius: 20; color: Theme.tile
+            readonly property var app: win.results[list.currentIndex]
+            Column {
+                anchors.centerIn: parent; width: parent.width-24; spacing: 14
+                IconImage {
+                    anchors.horizontalCenter: parent.horizontalCenter; implicitSize: 80
+                    source: SystemAppearance.iconPath(parent.parent.app?.icon || "application-x-executable","application-x-executable")
+                }
+                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: parent.parent.app?.name ?? ""; font.pixelSize: 18; font.bold: true }
+                Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; text: parent.parent.app?.genericName || ""; color: Theme.muted }
+            }
+            TapHandler { onTapped: win.launch(win.results[list.currentIndex]) }
+        }
+        GridView {
             id: list
-            x: 11; y: 94; width: parent.width-22; height: parent.height-130
+            x: win.spotlight ? 222 : 11; y: 94; width: parent.width-x-11; height: parent.height-130
+            cellWidth: win.grid ? Math.floor(width/Math.max(1,Math.floor(width/105))) : width
+            cellHeight: win.grid ? 94 : win.compact ? 38 : 52
             clip: true; model: win.results; keyNavigationWraps: true
             highlightMoveDuration: 135
-            highlightMoveVelocity: -1
             highlight: Rectangle {
                 radius: 15
                 gradient: Gradient {
@@ -166,24 +203,24 @@ PanelWindow {
                 id: row
                 required property var modelData
                 required property int index
-                width: list.width; height: 52; radius: 15
-                readonly property bool active: ListView.isCurrentItem
+                width: list.cellWidth; height: list.cellHeight; radius: 15
+                readonly property bool active: GridView.isCurrentItem
                 color: !active && hover.hovered ? Theme.tile : "transparent"
                 Behavior on color { ColorAnimation { duration: 110 } }
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: win.launch(row.modelData) }
                 IconImage {
-                    x: 16; anchors.verticalCenter: parent.verticalCenter; implicitSize: 32
+                    x: win.grid ? (parent.width-width)/2 : 16; y: win.grid ? 12 : (parent.height-height)/2; implicitSize: win.grid ? 45 : win.compact ? 23 : 32
                     scale: row.active || hover.hovered ? 1.09 : 1
                     Behavior on scale { NumberAnimation { duration: 165; easing.type: Easing.OutBack } }
                     source: SystemAppearance.iconPath(row.modelData.icon || "application-x-executable","application-x-executable")
                 }
                 Column {
-                    x: 57; width: parent.width-101; anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                    Label { width: parent.width; text: row.modelData.name; font.pixelSize: 16; font.weight: Font.Medium }
-                    Label { width: parent.width; text: row.modelData.genericName || ""; visible: !!text && text !== row.modelData.name; color: Theme.alpha(Theme.foreground,0.68); font.pixelSize: 11 }
+                    x: win.grid ? 5 : win.compact ? 48 : 57; width: parent.width-(win.grid ? 10 : 101); y: win.grid ? 65 : (parent.height-height)/2; spacing: 2
+                    Label { width: parent.width; text: row.modelData.name; horizontalAlignment: win.grid ? Text.AlignHCenter : Text.AlignLeft; font.pixelSize: win.grid ? 12 : win.compact ? 14 : 16; font.weight: Font.Medium }
+                    Label { width: parent.width; text: row.modelData.genericName || ""; visible: !win.grid && !win.compact && !!text && text !== row.modelData.name; color: Theme.alpha(Theme.foreground,0.68); font.pixelSize: 11 }
                 }
-                Widgets.MaterialSymbol { opacity: row.active ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 125 } } text: "keyboard_return"; iconSize: 21; color: Theme.launcherAccent; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter }
+                Widgets.MaterialSymbol { opacity: row.active && !win.grid ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 125 } } text: "keyboard_return"; iconSize: 21; color: Theme.launcherAccent; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter }
             }
         }
         Label { x: 23; font.pixelSize: 12; y: parent.height-26; text: "↑  ↓   Navigate"; color: Theme.muted }

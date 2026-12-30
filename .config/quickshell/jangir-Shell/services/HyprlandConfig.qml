@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import qs.modules.common
 import qs.modules.common.functions
 import qs.services
@@ -114,11 +115,31 @@ Singleton {
     }
 
     function setAnimPreset(preset: string) {
-        Quickshell.execDetached([
-            "python3", root.configuratorScriptPath,
-            "--anim-preset", preset,
-            "--anim-file", root.animOverridesPath
-        ])
+        Config.options.hyprland.animations.animation = preset
+        motionUpdate.restart()
+    }
+
+    Timer {
+        id: motionUpdate
+        interval: 180
+        onTriggered: {
+            if (motionWriter.running) { restart(); return }
+            const a = Config.options.hyprland.animations
+            const args = ["python3", root.configuratorScriptPath, "--anim-preset", a.animation,
+                          "--anim-file", root.animOverridesPath]
+            if (a.customMotion)
+                args.push("--window-motion", String(a.motionDuration), String(a.motionX1),
+                          String(a.motionY1), String(a.motionX2), String(a.motionY2))
+            motionWriter.command = args
+            motionWriter.running = true
+        }
+    }
+    Process {
+        id: motionWriter
+        onExited: code => {
+            if (code === 0) Quickshell.execDetached(["hyprctl","reload"])
+            else console.warn("Window animation update failed", code)
+        }
     }
 
     // The palette can be loaded before the config, in which case the first

@@ -9,7 +9,7 @@ import QtQuick.Layouts
 
 Item {
     id: root
-    implicitHeight: col.implicitHeight + 16
+    implicitHeight: Math.min(Screen.height - 48, col.implicitHeight + 16)
 
     readonly property var widgetList: DesktopWidgets.menuItems
 
@@ -25,9 +25,15 @@ Item {
         }
     }
 
-    ColumnLayout {
+    Flickable {
+        anchors.fill: parent
+        anchors.margins: 8
+        clip: true
+        contentHeight: col.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        ColumnLayout {
         id: col
-        anchors { fill: parent; margins: 8 }
+        width: parent.width
         spacing: 2
 
         ConfigSwitch {
@@ -52,25 +58,24 @@ Item {
         }
         WidgetGlassControl {}
 
-        ConfigSwitch {
+        RippleButton {
+            visible: Config.options.settings.style === "dashboard"
             Layout.fillWidth: true
-            buttonIcon: "blur_on"
-            text: Translation.tr("Blur widgets")
-            checked: Config.options.background.widgets.blurWidgets 
-            onCheckedChanged: Config.options.background.widgets.blurWidgets = checked
-        }
-
-        ConfigSlider {
-            Layout.fillWidth: true
-            showLabel: false
-            visible: Config.options.background.widgets.blurWidgets
-            value: Config.options.background.widgets.blurRadius ?? 32
-            usePercentTooltip: false
-            buttonIcon: "aspect_ratio"
-            from: 1
-            to: 64
-            stopIndicatorValues: [32]
-            onValueChanged: Config.options.background.widgets.blurRadius = value
+            implicitHeight: 34
+            buttonRadius: 14
+            colBackground: Appearance.colors.colPrimaryContainer
+            contentItem: Text {
+                text: Translation.tr("Manage widgets") + "  ↗"
+                color: Appearance.colors.colOnPrimaryContainer
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+            downAction: () => {
+                GlobalStates.desktopMenuOpen = false
+                GlobalStates.dashboardGroup = Translation.tr("Desktop")
+                GlobalStates.dashboardPage = 4
+                GlobalStates.settingsOpen = true
+            }
         }
 
         Rectangle {
@@ -93,5 +98,6 @@ Item {
                 onCheckedChanged: Config.options.background.widgets[modelData.key].enable = checked
             }
         }
+    }
     }
 }

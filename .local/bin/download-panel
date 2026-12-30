@@ -71,22 +71,70 @@ def action(method,gid):
     try:rpc(method,gid)
     except Exception as e:note.set_text(str(e))
     refresh()
-def row(name,status,cmd='',fn=None,progress=None):
+def cancel_media(j):
+    p=j['p']
+    if p.poll() is not None:return
+    try:
+        os.killpg(p.pid,signal.SIGTERM)
+        if j['paused']:os.killpg(p.pid,signal.SIGCONT)
+        j['paused']=False
+        j['cancelled']=True
+    except ProcessLookupError:
+        pass
+    refresh()
+
+def size(n):
+    for unit in ('B','KiB','MiB','GiB','TiB'):
+        if n<1024 or unit=='TiB':
+            return f'{n:.1f} {unit}' if unit!='B' else f'{n} B'
+        n/=1024
+
+def remaining(status,total,done,speed):
+    if status=='removed':return 'Cancelled'
+    if status!='active':return status.title()
+    if not total:return 'Size unknown'
+    if done>=total:return 'Finishing'
+    if not speed:return 'Estimating…'
+    seconds=(total-done+speed-1)//speed
+    minutes,seconds=divmod(seconds,60)
+    hours,minutes=divmod(minutes,60)
+    if hours:return f'{hours}h {minutes:02}m left'
+    if minutes:return f'{minutes}m {seconds:02}s left'
+    return f'{seconds}s left'
+
+def row(name,status,cmd='',fn=None,progress=None,eta='',cancel=None):
     r=box()
     r.set_name('card')
-    icon=G.Image.new_from_icon_name('folder-download-symbolic' if not cmd else 'emblem-ok-symbolic' if cmd=='Dismiss' else 'go-down-symbolic',G.IconSize.LARGE_TOOLBAR)
-    icon.set_name('accent')
-    r.add(icon)
     v=box(True)
-    v.add(label(name))
+    v.set_spacing(6)
+    top=box()
+    title=label(name)
+    title.set_tooltip_text(name)
+    title.set_name('filename')
+    top.add(title)
+    if eta:
+        clock=G.Label(label=eta)
+        clock.set_name('accent' if cmd=='Pause' else 'muted')
+        top.add(clock)
+    v.add(top)
+    if progress is not None:
+        v.add(G.ProgressBar(fraction=min(1,progress)))
     l=label(status)
     l.set_tooltip_text(status)
     l.set_name('detail')
     v.add(l)
-    if progress is not None:
-        v.add(G.ProgressBar(fraction=min(1,progress)))
     r.add(v)
-    if cmd:r.add(button(cmd,fn))
+    if cmd:
+        control=button(cmd,fn)
+        control.set_valign(G.Align.CENTER)
+        control.set_name('control')
+        r.add(control)
+    if cancel:
+        stop=button('Cancel',cancel)
+        stop.set_name('cancel')
+        stop.set_valign(G.Align.CENTER)
+        stop.set_tooltip_text('Stop this download and keep partial files')
+        r.add(stop)
     rows.add(r)
 def refresh():
     if not win.get_visible():return True
@@ -100,12 +148,22 @@ def refresh():
             gid=t['gid']
             name=t.get('bittorrent',{}).get('info',{}).get('name') or Path(t['files'][0]['path'] if t['files'] else '').name or gid
             cmd={'active':'pause','waiting':'pause','paused':'unpause'}.get(s,'removeDownloadResult')
-            desc=t.get('errorMessage') or f"{s.title()}   ·   {int(t['completedLength'])*100/max(1,int(t['totalLength'])):.1f}%   ·   {int(t['downloadSpeed'])/1048576:.2f} MiB/s"
-            row(name,desc,{'pause':'Pause','unpause':'Resume','removeDownloadResult':'Dismiss'}[cmd],lambda m=cmd,g=gid:action(m,g),int(t["completedLength"])/max(1,int(t["totalLength"])))
+            done,total,speed=(int(t[k]) for k in ('completedLength','totalLength','downloadSpeed'))
+            desc=f'{done*100/total:.1f}%   ·   {size(done)} of {size(total)}' if total else size(done)
+            if s=='active':desc+=f'   ·   {size(speed)}/s'
+            row(name,t.get('errorMessage') or desc,
+                {'pause':'Pause','unpause':'Resume','removeDownloadResult':'Dismiss'}[cmd],
+                lambda m=cmd,g=gid:action(m,g),done/total if total else None,
+                remaining(s,total,done,speed),
+                (lambda gid=gid:action('remove',gid)) if s in ('active','waiting','paused') else None)
     except Exception as e:state.set_text('aria2 unavailable')
     for j in jobs[:]:
         done=j['p'].poll() is not None
-        row(j['name'],'Paused' if j['paused'] else j['status'],'Dismiss' if done else 'Resume' if j['paused'] else 'Pause',lambda j=j,d=done:jobs.remove(j) if d else toggle(j))
+        if j.get('cancelled') and not done:
+            row(j['name'],'Cancelling…')
+            continue
+        row(j['name'],'Cancelled' if j.get('cancelled') else 'Paused' if j['paused'] else j['status'],'Dismiss' if done else 'Resume' if j['paused'] else 'Pause',lambda j=j,d=done:jobs.remove(j) if d else toggle(j),
+            cancel=None if done else lambda j=j:cancel_media(j))
     if not rows.get_children():row('Your queue is empty','Paste a link above or open a torrent file.')
     rows.show_all()
     return True
@@ -122,25 +180,31 @@ def activate(app):
     win.connect('key-press-event',lambda w,e:w.hide_on_delete() if e.keyval==Gdk.KEY_Escape else False)
     css=G.CssProvider()
     css.load_from_data(b'''
-    window, viewport {background:#111522;color:#eff2ff;font: 14px "Inter", sans-serif}
+    window, viewport {background:#10111c;color:#eff2ff;font: 14px "Inter", sans-serif}
     #title {font-size:26px;font-weight:800;letter-spacing:-1px}
     #detail {color:#aab9d6;font-size:12px}
     #accent {color:#79e3d0}
     #badge {color:#89efdc;background:#20383f;padding:9px 12px;border-radius:12px;font-weight:bold}
-    #card {background:#1c2336;border-radius:16px;padding:16px;border:1px solid #2a344b}
-    button,entry {background:#222b41;color:#e3eaff;border:1px solid #303a53;box-shadow:none;text-shadow:none;border-radius:12px;padding:9px 13px}
+    #card {background:#1b1d30;border-radius:16px;padding:12px 14px;border:1px solid #2a344b}
+    button,entry {background:#242740;color:#e3eaff;border:1px solid #343752;box-shadow:none;text-shadow:none;border-radius:12px;padding:6px 12px}
     button:hover {background:#354363}
-    entry {padding:12px 16px;background:#191f31;caret-color:#86efda}
+    entry {padding:8px 14px;background:#171929;caret-color:#86efda}
     entry:focus {border-color:#8e9cf9}
-    #add {background:linear-gradient(110deg,#a3aaff,#8cdfe3);color:#151a32;font-weight:800;border:0}
+    #add {background:linear-gradient(110deg,#bca6ff,#8cdfe3);color:#151a32;font-weight:800;border:0}
     #add:hover {background:#a7eee8}
     progressbar trough,progressbar progress {min-height:5px;border:0;border-radius:6px;background:#323e58}
-    progressbar progress {background:linear-gradient(90deg,#a7aaff,#74ead1)}
+    progressbar progress {background:linear-gradient(90deg,#bca6ff,#74ead1)}
+    #filename {font-weight:700;font-size:14px}
+    #accent, #muted {font-size:12px;font-weight:600}
+    #muted {color:#b4a8f5}
+    #cancel {color:#ffb3be;background:#382432;border-color:#553044;padding:5px 10px;font-size:12px;border-radius:9px}
+    #cancel:hover {background:#603145}
+    #control {padding:5px 10px;font-size:12px;border-radius:9px}
     separator {background:#2c354b}
     ''')
     G.StyleContext.add_provider_for_screen(win.get_screen(),css,800)
     main=box(True)
-    main.set_border_width(22)
+    main.set_border_width(18)
     win.add(main)
     h=box()
     title=label('Downloads')
@@ -177,22 +241,20 @@ def activate(app):
     foot=box()
     state=G.Label()
     state.set_name('accent')
+    foot.add(G.Label(label='Transfers',name='filename'))
     foot.add(state)
-    note=label('Background downloads on')
+    note=label('')
     note.set_xalign(1)
     note.set_name('detail')
     foot.add(note)
     main.add(foot)
-    queue=label('TRANSFER QUEUE')
-    queue.set_name('detail')
-    main.add(queue)
     scroll=G.ScrolledWindow(vexpand=True)
     scroll.set_policy(G.PolicyType.NEVER,G.PolicyType.AUTOMATIC)
     rows=box(True)
     scroll.add(rows)
     main.add(scroll)
     main.add(G.Separator())
-    hint=label('Enter to download     ·     Esc to hide     ·     Super + Shift + D to toggle')
+    hint=label('Enter   Download          Esc   Hide          Super + Shift + D   Toggle')
     hint.set_name('detail')
     main.add(hint)
     win.show_all()

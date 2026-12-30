@@ -1189,15 +1189,7 @@ ContentPage {
                     text: Translation.tr("Presets")
                     buttonIcon: "present_to_all"
                     currentValue: Config.options.hyprland.animations.animation
-                    onSelected: newValue => {
-                        Config.options.hyprland.animations.animation = newValue
-                        saveAnimProc.command = [
-                            "python3",
-                            HyprlandConfig.configuratorScriptPath,
-                            "--anim-preset", newValue
-                        ]
-                        saveAnimProc.running = true
-                    }
+                    onSelected: newValue => HyprlandConfig.setAnimPreset(newValue)
                     model: SettingsQuickControls.controls["hyprland:Presets"].options
                 }
             }
@@ -1232,14 +1224,7 @@ ContentPage {
                 }
             }
 
-            Process {
-                id: saveAnimProc
-                onRunningChanged: if (!running) reloadAnimProc.running = true
-            }
-            Process {
-                id: reloadAnimProc
-                command: ["hyprctl", "reload"]
-            }
+
         }
     }
 }

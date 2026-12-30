@@ -416,6 +416,7 @@ Variants {
                 }
 
                 WidgetsLoader {
+                    displayedWallpaper: bgRoot.wallpaperPath
                     screen: bgRoot.screen
                     wallpaperItem: Collage.enabled && collageLoader.item ? collageLoader.item : wallpaper
                     wallpaperSafetyTriggered: bgRoot.wallpaperSafetyTriggered
@@ -428,20 +429,6 @@ Variants {
                 active: Collage.enabled && !Config.options.background.widgetsLocked && !GlobalStates.screenLocked && !!collageLoader.item
                 sourceComponent: MultipleWallsEditor {
                     collage: collageLoader.item
-                }
-            }
-
-            /* Desktop menu */
-            MouseArea {
-                id: desktopRightClickArea
-                anchors.fill: parent
-                z: -2
-                acceptedButtons: Qt.RightButton
-                onClicked: (mouse) => {
-                    GlobalStates.desktopMenuScreen = bgRoot.screen
-                    GlobalStates.desktopMenuX = mouse.x
-                    GlobalStates.desktopMenuY = mouse.y
-                    GlobalStates.desktopMenuOpen = true
                 }
             }
         }

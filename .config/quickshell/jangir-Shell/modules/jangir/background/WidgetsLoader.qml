@@ -26,6 +26,7 @@ Item {
     id: root
 
     required property var screen
+    required property string displayedWallpaper
     required property var wallpaperItem
     required property bool wallpaperSafetyTriggered
 
@@ -175,6 +176,7 @@ Item {
     Component {
         id: clockComp
         ClockWidget {
+            wallpaperPath: root.displayedWallpaper
             screenWidth: root.screen.width
             screenHeight: root.screen.height
             scaledScreenWidth: root.screen.width

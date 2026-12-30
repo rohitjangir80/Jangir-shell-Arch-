@@ -21,6 +21,7 @@ AbstractWidget {
     property Item wallpaperItem: null
     readonly property var wallPalette: DesktopWidgets.palette
     readonly property bool supportsGlass: configEntryName !== "clock" && configEntryName !== "visualizer"
+    readonly property real surfaceOpacity: 1 - Math.max(0, Math.min(100, Config.options.background.widgets.widgetTransparency)) / 100
     readonly property real glassLevel: supportsGlass ? Math.max(0, Math.min(1, Config.options.background.widgets.glassIntensity / 100)) : 0
     // Only instantiate a glass surface for widgets that need a standalone one.
     Loader {
@@ -40,11 +41,23 @@ AbstractWidget {
         }
     }
 
+    readonly property string contentStyle: DesktopWidgets.layoutFor(configEntryName)
+
     property bool visibleWhenLocked: Config.options.lock.showWidgets
     property var configEntry: Config.options.background.widgets[configEntryName]
     property string placementStrategy: configEntry.placementStrategy
-    property real targetX: Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width))
-    property real targetY : Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height))
+    readonly property int slotIndex: /^anchor[0-8]$/.test(placementStrategy) ? Number(placementStrategy.slice(6)) : -1
+    readonly property bool automaticPlacement: placementStrategy === "leastBusy" || placementStrategy === "mostBusy"
+    property real regionCenterX: scaledScreenWidth/2
+    property real regionCenterY: scaledScreenHeight/2
+    function coordinate(space, slot, margin, saved, automatic) {
+        const span = Math.max(0, space)
+        if (slotIndex < 0) return Math.max(0,Math.min(automaticPlacement ? automatic : saved,span))
+        const inset = Math.min(span/2,margin)
+        return slot === 0 ? inset : slot === 1 ? span/2 : span-inset
+    }
+    readonly property real targetX: coordinate(scaledScreenWidth-width,slotIndex%3,40,configEntry.x,regionCenterX-width/2)
+    readonly property real targetY: coordinate(scaledScreenHeight-height,Math.floor(slotIndex/3),64,configEntry.y,regionCenterY-height/2)
     property real targetZ: configEntry.z
     x: targetX
     y: targetY
@@ -70,7 +83,7 @@ AbstractWidget {
         root.z = Qt.binding(() => root.targetZ);
     }
 
-    property bool saveDragPosition: true
+    property bool saveDragPosition: placementStrategy === "free"
     function commitPosition() {
         if (!saveDragPosition) {
             root.restoreXYBinding()
@@ -79,8 +92,6 @@ AbstractWidget {
         configEntry.x = root.x;
         configEntry.y = root.y;
         configEntry.z = root.z;
-        root.targetX = Qt.binding(() => Math.max(0, Math.min(configEntry.x, scaledScreenWidth - width)));
-        root.targetY = Qt.binding(() => Math.max(0, Math.min(configEntry.y, scaledScreenHeight - height)));
         root.targetZ = Qt.binding(() => configEntry.z);
         root.restoreXYBinding();
     }
@@ -107,7 +118,7 @@ AbstractWidget {
     }
     function refreshPlacementIfNeeded() {
         if (!Config.ready) return;
-        if (root.placementStrategy === "free" && !root.needsColText) return;
+        if (!root.automaticPlacement && !root.needsColText) return;
         leastBusyRegionProc.wallpaperPath = root.wallpaperPath;
         leastBusyRegionProc.running = false;
         leastBusyRegionProc.running = true;
@@ -137,9 +148,9 @@ AbstractWidget {
                 if (output.length === 0) return;
                 const parsedContent = JSON.parse(output);
                 root.dominantColor = parsedContent.dominant_color || Appearance.colors.colPrimary;
-                if (root.placementStrategy === "free") return;
-                root.targetX = parsedContent.center_x * root.wallpaperScale - root.width / 2;
-                root.targetY  = parsedContent.center_y * root.wallpaperScale - root.height / 2;
+                if (!root.automaticPlacement) return;
+                root.regionCenterX = parsedContent.center_x * root.wallpaperScale;
+                root.regionCenterY = parsedContent.center_y * root.wallpaperScale;
             }
         }
     }

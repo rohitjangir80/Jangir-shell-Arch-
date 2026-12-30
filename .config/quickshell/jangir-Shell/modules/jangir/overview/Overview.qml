@@ -14,6 +14,29 @@ import Quickshell.Hyprland
 Scope {
     id: overviewScope
     property bool dontAutoCancelSearch: false
+    property real reveal: 0
+    property bool clipping: false
+    readonly property string motion: clipping ? Config.options.search.clipboardMotion : "fade"
+    readonly property bool gallery: Config.options.overview.style === "default"
+        && Config.options.overview.enable && !dontAutoCancelSearch && !panelWindow.searchingText
+    readonly property bool showing: !GlobalStates.screenLocked &&
+        (GlobalStates.overviewOpen || ((gallery || clipping) && reveal > 0))
+    NumberAnimation {
+        id: fold
+        target: overviewScope
+        property: "reveal"
+    }
+    function animateGallery(open) {
+        fold.stop()
+        if ((!gallery && !clipping) || GlobalStates.screenLocked) {
+            reveal = 0
+            return
+        }
+        fold.to = open ? 1 : 0
+        fold.duration = clipping && motion === "instant" ? 0 : open ? 390 : 230
+        fold.easing.type = open ? Easing.OutQuart : Easing.InCubic
+        fold.start()
+    }
 
     PanelWindow {
         id: panelWindow
@@ -28,7 +51,7 @@ Scope {
             && !Config.options.bar.bottom
             && !Config.options.bar.autoHide.enable
         property bool monitorIsFocused: (Hyprland.focusedMonitor?.id == monitor?.id)
-        visible: GlobalStates.overviewOpen
+        visible: overviewScope.showing
 
         WlrLayershell.namespace: "quickshell:overview"
         WlrLayershell.layer: WlrLayer.Top
@@ -55,6 +78,9 @@ Scope {
         Connections {
             target: GlobalStates
             function onOverviewOpenChanged() {
+                if (GlobalStates.overviewOpen && !overviewScope.dontAutoCancelSearch)
+                    overviewScope.clipping = false
+                overviewScope.animateGallery(GlobalStates.overviewOpen)
                 if (!GlobalStates.overviewOpen) {
                     searchWidget.disableExpandAnimation();
                     overviewScope.dontAutoCancelSearch = false;
@@ -100,25 +126,24 @@ Scope {
 
         Column {
             id: columnLayout
-            visible: GlobalStates.overviewOpen
-            opacity: GlobalStates.overviewOpen ? 1 : 0
-            scale: GlobalStates.overviewOpen ? 1 : 0.955
+            visible: overviewScope.showing
+            enabled: GlobalStates.overviewOpen
             transformOrigin: Item.Top
             anchors {
                 horizontalCenter: parent.horizontalCenter
                 top: parent.top
-                topMargin: panelWindow.barOverlapActive
-                    ? Appearance.sizes.barHeight - Config.options.bar.frameThickness
-                    : 0
+                horizontalCenterOffset: searchWidget.historyStyle === "journal" ? Math.max(0,(parent.width-width)/2-22) : 0
+                topMargin: {
+                    if (overviewScope.clipping) {
+                        const room = Math.max(0,parent.height-height)
+                        if (searchWidget.historyStyle === "journal") return Math.min(54,room/2)
+                        if (searchWidget.historyStyle === "cards") return Math.max(0,room-42)
+                        if (searchWidget.historyStyle === "compact") return room*0.32
+                    }
+                    return panelWindow.barOverlapActive ? Appearance.sizes.barHeight - Config.options.bar.frameThickness : 0
+                }
             }
             spacing: -8
-
-            Behavior on opacity {
-                NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
-            }
-            Behavior on scale {
-                NumberAnimation { duration: 260; easing.type: Easing.OutQuint }
-            }
 
             Keys.onPressed: event => {
                 if (event.key === Qt.Key_Escape) {
@@ -134,7 +159,25 @@ Scope {
 
             SearchWidget {
                 id: searchWidget
-                visible: overviewScope.dontAutoCancelSearch
+                historyMode: overviewScope.clipping
+                visible: overviewScope.dontAutoCancelSearch || (overviewScope.clipping && !GlobalStates.overviewOpen && overviewScope.reveal > 0)
+                opacity: overviewScope.clipping ? overviewScope.reveal : 1
+                transform: [
+            Rotation {
+                origin.x: searchWidget.width/2; origin.y: 0
+                axis { x: 1; y: 0; z: 0 }
+                angle: overviewScope.motion === "fold" ? -68*(1-overviewScope.reveal) : 0
+            },
+            Scale {
+                origin.x: searchWidget.width/2; origin.y: searchWidget.height/2
+                xScale: overviewScope.motion === "bloom" ? 0.68+0.32*overviewScope.reveal : overviewScope.motion === "fold" ? 0.9+0.1*overviewScope.reveal : 1
+                yScale: xScale
+            },
+            Translate {
+                x: overviewScope.motion === "glide" ? -145*(1-overviewScope.reveal) : 0
+                y: overviewScope.motion === "lift" ? 100*(1-overviewScope.reveal) : overviewScope.motion === "fold" ? -24*(1-overviewScope.reveal) : 0
+            }
+        ]
                 enabled: visible
                 anchors.horizontalCenter: parent.horizontalCenter
                 Synchronizer on searchingText {
@@ -144,12 +187,29 @@ Scope {
 
             Loader {
                 id: overviewLoader
-                active: GlobalStates.overviewOpen && (Config?.options.overview.enable ?? true)
+                active: overviewScope.showing && !overviewScope.clipping && (Config?.options.overview.enable ?? true)
                 sourceComponent: (Config?.options.overview.style ?? "default") === "niri" ? niriComponent : defaultComponent
 
                 Component {
                     id: defaultComponent
                     OverviewWidget {
+                        readonly property real progress: overviewScope.gallery && (fold.running || !GlobalStates.overviewOpen) ? overviewScope.reveal : 1
+                        opacity: Math.min(1, progress*2)
+                        transform: [
+                            Rotation {
+                                origin.x: overviewLoader.width/2
+                                origin.y: 0
+                                axis { x: 1; y: 0; z: 0 }
+                                angle: -62*(1-galleryView.progress)
+                            },
+                            Scale {
+                                origin.x: overviewLoader.width/2
+                                xScale: 0.72+0.28*galleryView.progress
+                                yScale: 0.55+0.45*galleryView.progress
+                            },
+                            Translate { y: -36*(1-galleryView.progress) }
+                        ]
+                        id: galleryView
                         screen: panelWindow.screen
                         visible: (panelWindow.searchingText == "")
                     }
@@ -159,7 +219,6 @@ Scope {
                     id: niriComponent
                     NiriOverview {
                         screen: panelWindow.screen
-                        panelWindow: panelWindow
                         visible: (panelWindow.searchingText == "")
                     }
                 }
@@ -172,8 +231,10 @@ Scope {
             GlobalStates.overviewOpen = false;
             return;
         }
-        overviewScope.dontAutoCancelSearch = true;
-        panelWindow.setSearchingText(Config.options.search.prefix.clipboard);
+        overviewScope.clipping = true
+        overviewScope.dontAutoCancelSearch = true
+        panelWindow.setSearchingText(Config.options.search.prefix.clipboard)
+        if (GlobalStates.overviewOpen) overviewScope.animateGallery(true)
         GlobalStates.overviewOpen = true;
     }
 
@@ -182,6 +243,7 @@ Scope {
             GlobalStates.overviewOpen = false;
             return;
         }
+        overviewScope.clipping = false
         overviewScope.dontAutoCancelSearch = true;
         panelWindow.setSearchingText(Config.options.search.prefix.emojis);
         GlobalStates.overviewOpen = true;
@@ -192,6 +254,7 @@ Scope {
             GlobalStates.overviewOpen = false;
             return;
         }
+        overviewScope.clipping = false
         overviewScope.dontAutoCancelSearch = true;
         panelWindow.setSearchingText(Config.options.search.prefix.symbols);
         GlobalStates.overviewOpen = true;

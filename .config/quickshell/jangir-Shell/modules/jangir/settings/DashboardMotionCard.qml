@@ -3,11 +3,18 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import qs.modules.common
+import qs.services
 import qs.modules.common.widgets
 
 DashboardCard {
     id: editor
-    readonly property var prefs: Config.options.island
+    property bool desktop: false
+    readonly property var prefs: desktop ? Config.options.hyprland.animations : Config.options.island
+    function updateTiming() {
+        if (!desktop) return
+        prefs.customMotion = true
+        HyprlandConfig.setAnimPreset(prefs.animation)
+    }
     readonly property color ink: Appearance.colors.colOnLayer1
     readonly property color accent: Appearance.colors.colPrimary
     readonly property color alt: Appearance.colors.colTertiary
@@ -17,6 +24,10 @@ DashboardCard {
         {name:"Linear", p:[0,0,1,1]},
         {name:"Smooth", p:[0.42,0,0.2,1]},
         {name:"Spring", p:[0.22,1.36,0.36,1]},
+        {name:"Drift", p:[0.16,1,0.3,1]},
+        {name:"Anticipate", p:[0.5,-0.32,0.25,1]},
+        {name:"Silk", p:[0.65,0,0.35,1]},
+        {name:"Snap", p:[0.12,1.28,0.24,1]},
         {name:"Bounce", p:[0.3,1.6,0.46,1.12]}
     ]
     property real progress: 1
@@ -25,6 +36,7 @@ DashboardCard {
     function setCurve(p) {
         prefs.motionX1=p[0]; prefs.motionY1=p[1]
         prefs.motionX2=p[2]; prefs.motionY2=p[3]
+        updateTiming()
         Qt.callLater(replay)
     }
     NumberAnimation {
@@ -45,7 +57,7 @@ DashboardCard {
         property bool selected: false
         signal clicked()
         implicitWidth: labelText.implicitWidth + 24
-        implicitHeight: 33
+        implicitHeight: 29
         radius: 15
         color: selected ? editor.accent : Qt.alpha(editor.ink,hover.hovered ? 0.15 : 0.065)
         HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
@@ -66,10 +78,15 @@ DashboardCard {
         RowLayout {
             Layout.fillWidth: true
             MaterialSymbol { text: "animation"; iconSize: 23; color: editor.accent }
-            Caption { text: "Island animation"; font.pixelSize: 19; font.weight: Font.DemiBold; Layout.fillWidth: true }
+            Caption { text: editor.desktop ? "Window animation" : "Island animation"; font.pixelSize: 19; font.weight: Font.DemiBold; Layout.fillWidth: true }
             Chip {
                 label: "Reset"
                 onClicked: {
+                    if (editor.desktop) {
+                        editor.prefs.customMotion = false
+                        HyprlandConfig.setAnimPreset(editor.prefs.animation)
+                        return
+                    }
                     editor.prefs.motionDuration = 170
                     editor.setCurve([1/3,1,2/3,1])
                 }
@@ -149,7 +166,7 @@ DashboardCard {
                                 if (grip.index) { editor.prefs.motionX2=x; editor.prefs.motionY2=y }
                                 else { editor.prefs.motionX1=x; editor.prefs.motionY1=y }
                             }
-                            onReleased: editor.replay()
+                            onReleased: { editor.updateTiming(); editor.replay() }
                         }
                     }
                 }
@@ -160,7 +177,7 @@ DashboardCard {
                 Layout.fillHeight: true
                 spacing: 9
                 GridLayout {
-                    columns: 2
+                    columns: 2; rowSpacing: 3
                     Layout.fillWidth: true
                     Repeater {
                         model: editor.presets
@@ -174,7 +191,7 @@ DashboardCard {
                     }
                 }
                 RowLayout {
-                    Caption { text: "Duration"; Layout.fillWidth: true }
+                    Caption { text: editor.desktop ? "Window duration" : "Duration"; Layout.fillWidth: true }
                     Caption { text: editor.prefs.motionDuration+" ms"; color: editor.accent }
                 }
                 StyledSlider {
@@ -183,7 +200,7 @@ DashboardCard {
                     stopIndicatorValues: [170,500,1000]
                     value: editor.prefs.motionDuration
                     tooltipContent: Math.round(value)+" ms"
-                    onMoved: editor.prefs.motionDuration=Math.round(value)
+                    onMoved: { editor.prefs.motionDuration=Math.round(value); editor.updateTiming() }
                     onPressedChanged: if (!pressed) editor.replay()
                 }
                 Caption { text: "Preview effect"; color: Appearance.colors.colSubtext; font.pixelSize: 12 }
@@ -216,8 +233,14 @@ DashboardCard {
         }
         RowLayout {
             Layout.fillWidth: true
-            Caption { text: editor.css; font.family: "monospace"; color: editor.accent; Layout.fillWidth: true }
+            Caption { text: editor.desktop && !editor.prefs.customMotion ? "Preset timing active" : editor.css; font.family: "monospace"; color: editor.accent; Layout.fillWidth: true }
             Chip {
+                visible: editor.desktop && !editor.prefs.customMotion
+                label: "Use custom timing"
+                onClicked: editor.updateTiming()
+            }
+            Chip {
+                visible: !editor.desktop || editor.prefs.customMotion
                 label: copied.running ? "Copied" : "Copy CSS"
                 onClicked: { Quickshell.clipboardText=editor.css; copied.restart() }
                 Timer { id: copied; interval: 1200 }

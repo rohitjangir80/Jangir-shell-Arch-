@@ -1,5 +1,7 @@
 pragma ComponentBehavior: Bound
 import "."
+import QtQuick.Controls
+import "../../common/PanelStyles.js" as Styles
 import QtQuick
 import QtQuick.Layouts
 import qs
@@ -10,6 +12,14 @@ import qs.modules.common.widgets
 Item {
     id: root
     signal pageExitRequested()
+    property bool profile: false
+    function showStyles() { chooser.open() }
+    readonly property var skin: Styles.current(Config.options.settings.panelTheme)
+    readonly property bool rail: !!skin.rail
+    readonly property bool compact: !rail && width < 1140
+    function tone(value) {
+        return Appearance.m3colors.darkmode ? value : Qt.darker(value, 1.85)
+    }
     // Keep the existing page IDs used by Island and wallpaper shortcuts.
     readonly property int homePage: 0
     readonly property int wallpapersPage: 1
@@ -24,8 +34,8 @@ Item {
         : Appearance.colors.colLayer0Base
     readonly property color ink: Appearance.colors.colOnLayer0
     readonly property color muted: Appearance.colors.colSubtext
-    readonly property color accent: DesktopWidgets.wallpaperPalette?.primary ?? Appearance.colors.colPrimary
-    readonly property color secondary: DesktopWidgets.wallpaperPalette?.secondary ?? Appearance.colors.colTertiary
+    readonly property color accent: skin.a ? tone(skin.a) : DesktopWidgets.wallpaperPalette?.primary ?? Appearance.colors.colPrimary
+    readonly property color secondary: skin.b ? tone(skin.b) : DesktopWidgets.wallpaperPalette?.secondary ?? Appearance.colors.colTertiary
     readonly property color onAccent: accent.hslLightness > 0.58 ? "#151722" : "#fafaff"
     readonly property var sections: [
         {label: Translation.tr("All settings"), icon: "grid_view", group: ""},
@@ -36,11 +46,12 @@ Item {
         {label: Translation.tr("Hyprland"), icon: "layers"},
         {label: Translation.tr("Services"), icon: "hub"}
     ]
-    readonly property string heading: currentPage === homePage ? Translation.tr("Overview")
+    readonly property string heading: currentPage === homePage ? (profile ? Translation.tr("Profile") : Translation.tr("Settings"))
         : currentPage === wallpapersPage ? Translation.tr("Wallpapers")
         : search.text ? Translation.tr("Search results") : GlobalStates.dashboardGroup || Translation.tr("All settings")
 
     function navigate(page, group = "") {
+        profile = false
         search.clear()
         if (page === settingsPage) GlobalStates.dashboardGroup = group
         GlobalStates.dashboardPage = page
@@ -88,9 +99,10 @@ Item {
     }
     Rectangle {
         id: sidebar
+        visible: root.rail && (root.currentPage !== root.homePage || root.profile || root.skin.name === "Classic")
         anchors { top: parent.top; bottom: parent.bottom; left: parent.left; margins: 14 }
         width: root.width < 1050 ? 172 : 201
-        radius: 24
+        radius: root.skin.radius
         color: Qt.alpha(root.ink,0.045)
         border.color: Qt.alpha(root.ink,0.085)
         ColumnLayout {
@@ -136,11 +148,17 @@ Item {
         }
     }
     ColumnLayout {
-        anchors { left: sidebar.right; leftMargin: 22; right: parent.right; rightMargin: 24; top: parent.top; topMargin: 19; bottom: parent.bottom; bottomMargin: 20 }
-        spacing: 17
+        anchors { left: sidebar.visible ? sidebar.right : parent.left; leftMargin: 22; right: parent.right; rightMargin: 24; top: parent.top; topMargin: 19; bottom: parent.bottom; bottomMargin: 20 }
+        spacing: 12
         RowLayout {
             Layout.fillWidth: true
             spacing: 9
+            UserAvatar {
+                visible: !root.rail && (root.currentPage !== root.homePage || root.profile)
+                implicitWidth: 40; implicitHeight: 40; radius: 20
+                border.color: root.accent; border.width: 2
+                TapHandler { onTapped: root.navigate(root.homePage) }
+            }
             Text { color: root.ink;  elide: Text.ElideRight;
                 Layout.fillWidth: true; text: root.heading
                 font.pixelSize: 25; font.weight: Font.DemiBold
@@ -173,6 +191,49 @@ Item {
                 }
             }
             DashboardHeaderAction {
+                id: paletteButton
+                theme: root
+                symbol: "palette"
+                onClicked: chooser.open()
+                Popup {
+                    id: chooser
+                    width: 316; x: parent.width - width; y: parent.height + 8
+                    padding: 16
+                    background: Rectangle {
+                        radius: 20; color: Qt.rgba(root.base.r,root.base.g,root.base.b,1)
+                        border.color: Qt.alpha(root.accent,0.4)
+                    }
+                    contentItem: ColumnLayout {
+                        spacing: 6
+                        Text { text: Translation.tr("Panel style"); color: root.ink; font.pixelSize: 18; font.bold: true }
+                        Repeater {
+                            model: Styles.styles
+                            delegate: Rectangle {
+                                required property var modelData
+                                Layout.fillWidth: true; implicitHeight: 36; radius: modelData.radius/2
+                                color: Qt.alpha(root.accent, root.skin.name === modelData.name ? 0.24 : over.hovered ? 0.12 : 0.04)
+                                HoverHandler { id: over; cursorShape: Qt.PointingHandCursor }
+                                TapHandler { onTapped: Config.options.settings.panelTheme = modelData.name }
+                                RowLayout {
+                                    anchors.fill: parent; anchors.margins: 8
+                                    Rectangle { implicitWidth: 18; implicitHeight: 18; radius: 9; color: modelData.a ?? Appearance.colors.colPrimary }
+                                    Rectangle { implicitWidth: 18; implicitHeight: 18; radius: 9; color: modelData.b ?? Appearance.colors.colTertiary }
+                                    Text { Layout.fillWidth: true; text: modelData.name; color: root.ink }
+                                    MaterialSymbol { text: modelData.rail ? "view_sidebar" : "view_day"; color: root.muted; iconSize: 18 }
+                                }
+                            }
+                        }
+                        Text { text: Translation.tr("Card animation"); color: root.ink; font.bold: true; Layout.topMargin: 6 }
+                        ComboBox {
+                            Layout.fillWidth: true
+                            model: ["Rise","Float","Glide","Bloom","Fade","Off"]
+                            currentIndex: model.indexOf(Config.options.settings.cardMotion)
+                            onActivated: Config.options.settings.cardMotion = currentText
+                        }
+                    }
+                }
+            }
+            DashboardHeaderAction {
                 theme: root
 
                 symbol: "notifications"
@@ -180,11 +241,34 @@ Item {
                 Rectangle { visible: Notifications.unread > 0; x: 26; y: 6; width: 8; height: 8; radius: 4; color: root.accent }
             }
         }
+        Rectangle {
+            visible: !root.rail && (root.currentPage !== root.homePage || root.profile)
+            Layout.fillWidth: true; implicitHeight: 52
+            radius: root.skin.radius
+            color: Qt.alpha(root.ink,0.055)
+            border.color: Qt.alpha(root.accent,0.18)
+            RowLayout {
+                anchors.fill: parent; anchors.margins: 5; spacing: 3
+                DashboardNavItem { theme: root; page: root.homePage; label: Translation.tr("Home"); symbol: "home" }
+                DashboardNavItem { theme: root; page: root.wallpapersPage; label: Translation.tr("Wallpapers"); symbol: "wallpaper" }
+                Rectangle { implicitWidth: 1; implicitHeight: 22; color: Qt.alpha(root.ink,0.18) }
+                Repeater {
+                    model: root.sections
+                    delegate: DashboardNavItem {
+                        required property var modelData
+                        theme: root; page: root.settingsPage; label: modelData.label
+                        symbol: modelData.icon; group: modelData.group ?? modelData.label
+                    }
+                }
+            }
+        }
         Loader {
             id: homeLoader
             Layout.fillWidth: true; Layout.fillHeight: true
             active: root.currentPage === root.homePage; visible: active
-            sourceComponent: DashboardHomePage { pager: root; staggerMs: root.staggerMs }
+            sourceComponent: root.profile || root.skin.name === "Classic" ? oldHome : studioHome
+            Component { id: studioHome; DashboardStudio { pager: root } }
+            Component { id: oldHome; DashboardHomePage { pager: root; staggerMs: root.staggerMs } }
         }
         Loader {
             id: wallpapersLoader

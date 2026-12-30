@@ -220,7 +220,24 @@ Item {
                 font.pixelSize: 14
             }
             Item { Layout.fillWidth: true }
-            ThemeSwatches {}
+            StyledText {
+                visible: root.width > 960
+                text: Translation.tr("Picker style")
+                color: Appearance.colors.colSubtext
+                font.pixelSize: 13
+            }
+            StyledComboBox {
+                Layout.fillWidth: false
+                Layout.preferredWidth: 164
+                buttonIcon: "view_carousel"
+                readonly property var pickerControl: catalog.controlFor("interface:Picker style")
+                model: pickerControl.options
+                textRole: "displayName"
+                currentIndex: model.findIndex(o => o.value === pickerControl.get())
+                onActivated: i => pickerControl.set(model[i].value)
+                StyledToolTip { text: Translation.tr("Wallpaper picker style") }
+            }
+            ThemeSwatches { visible: root.width > 820 }
         }
 
         StyledGridView {

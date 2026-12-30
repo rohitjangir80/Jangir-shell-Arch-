@@ -19,13 +19,16 @@ AbstractBackgroundWidget {
     implicitWidth: screenWidth
     implicitHeight: configEntry.height ?? 260
     x: 0
-    y: screenHeight - implicitHeight
+    readonly property real verticalOffset: Math.max(0,screenHeight-implicitHeight) *
+        (placementStrategy === "anchor1" ? 0 : placementStrategy === "anchor4" ? 0.5 : 1)
+    y: verticalOffset
+    saveDragPosition: false
     draggable: false
     hoverEnabled: false
 
     function restoreXYBinding() {
         root.x = 0
-        root.y = Qt.binding(() => root.screenHeight - root.implicitHeight)
+        root.y = Qt.binding(() => root.verticalOffset)
         root.z = Qt.binding(() => root.targetZ)
     }
 
@@ -53,7 +56,7 @@ AbstractBackgroundWidget {
 
     readonly property var visualizerColors: {
         if (useCoverColors && coverPalette) return coverPalette
-        if (auroraColors || (auroraStyle && !useCoverColors)) {
+        if (auroraColors) {
             const drift = 0.04 * (1 + Math.sin(levelEngine.time * 0.16))
             return [
                 Qt.tint(mint, Qt.alpha(iris, drift)),
@@ -61,7 +64,7 @@ AbstractBackgroundWidget {
                 Qt.tint(lilac, Qt.alpha(iris, drift))
             ]
         }
-        if (wallPalette) return [wallPalette.primary, wallPalette.third, wallPalette.secondary]
+        if (useCoverColors && wallPalette) return [wallPalette.primary, wallPalette.third, wallPalette.secondary]
         return themePalette
     }
 
@@ -105,6 +108,7 @@ AbstractBackgroundWidget {
     VisualizerShader {
         anchors.fill: parent
         style: root.style === "mirror" ? "prism-peaks" : root.style
+        starFadeVariation: Math.max(0, Math.min(100, root.configEntry.starFadeVariation ?? 75)) / 100
         particleFade: Math.max(5, Math.min(75, root.configEntry.particleFadeHeight ?? 30)) / 100
         engine: levelEngine
         color1: root.visualizerColors[0]

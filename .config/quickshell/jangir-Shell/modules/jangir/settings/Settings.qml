@@ -169,6 +169,11 @@ Scope {
 
     IpcHandler {
         target: "settings"
+        function widgets(): void {
+            GlobalStates.dashboardGroup = Translation.tr("Desktop")
+            GlobalStates.dashboardPage = 4
+            GlobalStates.settingsOpen = true
+        }
         function toggle(): void { GlobalStates.settingsOpen = !GlobalStates.settingsOpen; }
         function open(): void   { GlobalStates.settingsOpen = true; }
         function close(): void  { GlobalStates.settingsOpen = false; }

@@ -12,6 +12,7 @@ import qs.modules.jangir.sidebarRight.quickToggles.androidStyle
 AbstractQuickPanel {
     id: root
     property bool editMode: false
+    property string arrangement: "custom"
     Layout.fillWidth: true
 
     visible: root.editMode || root.toggles.length > 0
@@ -32,11 +33,22 @@ AbstractQuickPanel {
         const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang", "vpn"]
         return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode")
     }
-    readonly property int columns: Config.options.sidebar.quickToggles.android.columns
+    readonly property int columns: {
+        if (arrangement === "split") return 3
+        if (arrangement === "dock") return Math.max(1, Math.min(toggles.length, Math.floor((width-12)/66)))
+        if (arrangement === "list") return toggles.length > 9 ? 4 : 2
+        if (arrangement === "duo" || arrangement === "mosaic") return 4
+        return Config.options.sidebar.quickToggles.android.columns
+    }
     readonly property list<var> toggles: {
         if (!Config.ready) return []
         const raw = Config.options.sidebar.quickToggles.android.toggles
-        return WM.compositor === "hyprland" ? raw : raw.filter(t => !t || t.type !== "gameMode")
+        const items = raw.filter(t => t && (WM.compositor === "hyprland" || t.type !== "gameMode"))
+        if (arrangement === "custom") return items
+        return items.map((item,i) => ({
+            type: item.type,
+            size: arrangement === "duo" || arrangement === "list" || (arrangement === "mosaic" && i < 2) ? 2 : 1
+        }))
     }
     readonly property list<var> toggleRows: toggleRowsForList(toggles)
     readonly property list<var> unusedToggles: {
@@ -93,7 +105,7 @@ AbstractQuickPanel {
                     property int startingIndex: {
                         const rows = root.toggleRows;
                         let sum = 0;
-                        for (let i = 0; i < index; i++) sum += rows[i].length;
+                        for (let i = 0; i < Math.min(index, rows.length); i++) sum += rows[i].length;
                         return sum;
                     }
                     spacing: root.spacing

@@ -997,6 +997,13 @@ ContentPage {
             title: Translation.tr("Wallpaper selector")
 
             GroupedList {
+                ConfigComboBox {
+                    buttonIcon: "view_carousel"
+                    text: Translation.tr("Wallpaper picker style")
+                    currentValue: Config.options.wallpaperSelector.pickerStyle
+                    model: ["Classic","Fan","Cinema","Ribbon","Stack"].map(v => ({displayName:v,value:v}))
+                    onSelected: v => Config.options.wallpaperSelector.pickerStyle = v
+                }
                 ConfigSwitch {
                     buttonIcon: "ad"
                     text: Translation.tr('Use system file picker')

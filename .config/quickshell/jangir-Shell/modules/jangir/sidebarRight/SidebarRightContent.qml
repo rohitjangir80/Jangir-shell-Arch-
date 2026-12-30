@@ -24,6 +24,10 @@ import qs.modules.jangir.sidebarRight.iconPicker
 
 Item {
     id: root
+    property bool islandControls: false
+    readonly property string arrangement: islandControls && !editMode ? Config.options.island.panelLayout : "custom"
+    readonly property bool split: arrangement === "split" && sidebarWidth >= 520 &&
+        Config.options.sidebar.quickSliders.enable && Config.options.sidebar.quickToggles.style === "android"
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     property int sidebarPadding: 10
     property bool showAudioOutputDialog: false
@@ -138,13 +142,17 @@ Item {
             itemSpacing: sidebarPadding
             order: root.sectionOrder
             editMode: root.editMode && root.editTab === "layout"
-            onReordered: newOrder => Config.options.sidebar.sectionOrder = newOrder
+            onReordered: newOrder => {
+                Config.options.sidebar.sectionOrder = newOrder
+                if (root.islandControls) Config.options.island.panelLayout = "custom"
+            }
             componentForKey: key => root.sectionComponents[key] ?? null
             isKeyActive: key => root.sectionActive(key)
         }
     }
 
     readonly property var sectionComponents: ({
+        "split": splitSection,
         "banner": systemRow,
         "quickToggles": quickTogglesSection,
         "sliders": slidersSection
@@ -156,9 +164,34 @@ Item {
 
     readonly property var defaultSectionOrder: ["banner", "quickToggles", "sliders"]
     readonly property var sectionOrder: {
+        if (split) return ["banner", "split"]
+        if (arrangement === "dock") return ["sliders", "quickToggles", "banner"]
+        if (arrangement === "duo") return ["quickToggles", "sliders", "banner"]
+        if (arrangement === "list") return ["banner", "sliders", "quickToggles"]
+        if (arrangement === "mosaic" || arrangement === "split") return ["banner", "quickToggles", "sliders"]
         const saved = Array.from(Config.options.sidebar.sectionOrder).filter(key => defaultSectionOrder.includes(key))
         const unique = saved.filter((key, i) => saved.indexOf(key) === i)
         return unique.concat(defaultSectionOrder.filter(key => !unique.includes(key)))
+    }
+
+    Component {
+        id: splitSection
+        Item {
+            implicitHeight: Math.max(levels.implicitHeight, switches.implicitHeight)
+            QuickSliders {
+                id: levels
+                width: Math.floor(parent.width * 0.46)
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Loader {
+                id: switches
+                anchors.left: levels.right
+                anchors.leftMargin: 10
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                sourceComponent: quickTogglesSection
+            }
+        }
     }
 
     Component {
@@ -198,6 +231,7 @@ Item {
                 anchors.right: parent.right
                 active: Config.options.sidebar.quickToggles.style === "android"
                 sourceComponent: AndroidQuickPanel {
+                    arrangement: root.arrangement
                     editMode: root.editMode && root.editTab === "toggles"
                 }
             }

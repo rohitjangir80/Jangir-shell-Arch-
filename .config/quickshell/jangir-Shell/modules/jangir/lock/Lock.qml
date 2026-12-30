@@ -50,7 +50,7 @@ LockScreen {
 
         var saved = {}
         var targets = {}
-        var batch = "keyword animation workspaces,1,7,menu_decel,slidevert; "
+        var batch = "keyword animation workspaces,1,7,menu_decel,slide; "
         for (var name in currents) {
             if (root.pushedTargets[name] === currents[name]) {
                 saved[name] = root.savedWorkspaces[name]

@@ -10,13 +10,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Wayland
 import Quickshell.Hyprland
 
 Item {
     id: root
     required property var screen
-    property var panelWindow
 
     property var monitorData: HyprlandData.monitors.find(m => m.name === Hyprland.focusedMonitor?.name)
 
@@ -25,10 +25,13 @@ Item {
         return Math.max(1, Math.min(100, id))
     }
 
-    readonly property int maxWorkspaces: Math.max(20, Config.options?.bar?.workspaces?.shown ?? 10)
-    readonly property real wsHeight: (screen?.height ?? 1080) * Config.options.overview.scale
+    readonly property int maxWorkspaces: Math.max(20, activeWorkspaceId+1, Config.options?.bar?.workspaces?.shown ?? 10)
+    readonly property real wsHeight: monitorH * root.scale
     readonly property real wsPadding: 28
-    readonly property real scale: Config.options.overview.scale
+    readonly property real scale: Math.min(0.78,Math.max(0.08,Config.options.overview.scale*1.55))
+    readonly property real gutter: Math.max(wsPadding,(monitorH-wsHeight)/2)
+    readonly property color accent: Appearance.colors.colPrimary
+    Component.onCompleted: scrollTimer.restart()
 
     readonly property real monitorW: screen?.width ?? 1920
     readonly property real monitorH: screen?.height ?? 1080
@@ -55,7 +58,7 @@ Item {
         repeat: false
         onTriggered: {
             var targetY = (root.activeWorkspaceId - 1) * (root.wsHeight + root.wsPadding)
-            targetY = Math.max(0, targetY - flickable.height / 2 + root.wsHeight / 2)
+            targetY = Math.max(0, targetY + root.gutter - flickable.height / 2 + root.wsHeight / 2)
             var finalY = Math.min(targetY, Math.max(0, flickable.contentHeight - flickable.height))
             scrollAnim.to = finalY
             scrollAnim.restart()
@@ -243,6 +246,10 @@ Item {
         }
     }
 
+    Rectangle {
+        anchors.fill: parent
+        color: Qt.alpha(Appearance.colors.colLayer0,0.57)
+    }
     Flickable {
         id: flickable
         anchors.fill: parent
@@ -261,8 +268,8 @@ Item {
             id: column
             width: parent.width
             spacing: root.wsPadding
-            topPadding: root.wsPadding
-            bottomPadding: root.wsHeight
+            topPadding: root.gutter
+            bottomPadding: root.gutter
 
             Repeater {
                 model: root.maxWorkspaces
@@ -322,14 +329,15 @@ Item {
                         }
                     }
 
-                    // Wallpaper
-                    Rectangle {
+                    readonly property real distance: Math.abs(y+height/2-flickable.contentY-flickable.height/2)
+                    opacity: distance > root.monitorH/2+height ? 0 : isDragTarget || isActiveWs ? 1 : Math.max(0.36,1-distance/root.monitorH*1.1)
+                    ClippingRectangle {
                         id: wsCard
                         anchors.centerIn: parent
-                        width: parent.width * Config.options.overview.scale
+                        width: parent.width * root.scale
                         height: parent.height
                         radius: Appearance.rounding.large
-                        color: "red"
+                        color: Appearance.colors.colLayer1
 
                         Behavior on color { ColorAnimation { duration: 200 } }
                         Behavior on border.color { ColorAnimation { duration: 200 } }
@@ -338,22 +346,23 @@ Item {
                             id: ovBgSource
                             anchors.fill: parent
                             source: Config.options.background.wallpaperPath
+                            sourceSize.width: Math.ceil(wsCard.width)
+                            opacity: rowItem.isActiveWs ? 0.88 : 0.54
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             cache: true
                         }
 
-                        StyledText {
+                        Rectangle {
+                            anchors.fill: parent
+                            color: rowItem.isDragTarget ? Qt.alpha(root.accent,0.38) : "#400e0c18"
+                        }
+                        MaterialSymbol {
                             visible: rowItem.wsWindows.length === 0
                             anchors.centerIn: parent
-                            text: rowItem.wsId
-                            font {
-                                pixelSize: root.wsHeight * 0.38
-                                weight: Font.DemiBold
-                                family: Appearance.font.family.expressive
-                            }
-                            color: ColorUtils.transparentize(Appearance.colors.colOnLayer1, 0.4)
-                            z: 2
+                            text: rowItem.isDragTarget ? "move_to_inbox" : "add_circle"
+                            iconSize: Math.min(42,root.wsHeight*0.32)
+                            color: "#eeffffff"
                         }
 
                         MouseArea {
@@ -366,22 +375,56 @@ Item {
                         }
                     }
 
-                    // Border
+                    // The index stays outside the thumbnail so window previews remain unobstructed.
                     Rectangle {
-                        visible: rowItem.isActiveWs && rowItem.activeWin !== null
-                        x: root.getWinXInRow(rowItem.activeWin, rowItem.activeMonData, rowItem.wsFitScale, rowItem.wsBBox)
-                        y: root.getWinYInRow(rowItem.activeWin, rowItem.activeMonData, rowItem.wsFitScale, rowItem.wsBBox)
-                        width: root.getWinW(rowItem.activeWin, rowItem.wsFitScale)
-                        height: root.getWinH(rowItem.activeWin, rowItem.wsFitScale)
-                        radius: Appearance.rounding.normal
-                        color: "transparent"
-                        border.width: 2
-                        border.color: ColorUtils.transparentize(Appearance.colors.colPrimary, 0.5) 
-                        z: 10
-                        Behavior on x { NumberAnimation { duration: Appearance.animation.elementMoveFast.duration } }
-                        Behavior on y { NumberAnimation { duration: Appearance.animation.elementMoveFast.duration } }
-                        Behavior on width { NumberAnimation { duration: Appearance.animation.elementMoveFast.duration } }
-                        Behavior on height { NumberAnimation { duration: Appearance.animation.elementMoveFast.duration } }
+                        id: marker
+                        anchors.right: wsCard.left
+                        anchors.rightMargin: 14
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: Math.min(128,wsCard.x-20)
+                        height: Math.min(66,parent.height)
+                        visible: width >= 45
+                        radius: 20
+                        color: rowItem.isActiveWs || rowItem.isDragTarget ? root.accent : Qt.alpha(Appearance.colors.colLayer1,0.9)
+                        readonly property color ink: rowItem.isActiveWs || rowItem.isDragTarget ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer1
+                        Column {
+                            anchors.centerIn: parent
+                            StyledText {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: String(rowItem.wsId).padStart(2,"0")
+                                font.pixelSize: 22; font.bold: true
+                                color: marker.ink
+                            }
+                            StyledText {
+                                visible: marker.width >= 90 && marker.height >= 52
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: rowItem.isDragTarget ? "Drop here" : rowItem.wsWindows.length === 0 ? "Empty" : rowItem.wsWindows.length+(rowItem.wsWindows.length === 1 ? " window" : " windows")
+                                font.pixelSize: 12
+                                color: marker.ink
+                            }
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                GlobalStates.overviewOpen = false
+                                Hyprland.dispatch(`hl.dsp.focus({ workspace = ${rowItem.wsId} })`)
+                            }
+                        }
+                    }
+                    Rectangle {
+                        anchors.left: wsCard.right
+                        anchors.leftMargin: 20
+                        width: 2
+                        height: parent.height+root.wsPadding
+                        color: Qt.alpha(Appearance.colors.colOnLayer1,0.19)
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: rowItem.isActiveWs ? 13 : 7
+                            height: rowItem.isActiveWs ? 38 : 7
+                            radius: width/2
+                            color: rowItem.isActiveWs ? root.accent : Appearance.colors.colOnLayer1
+                        }
                     }
 
                     Repeater {

@@ -1,0 +1,9 @@
+#!/bin/bash
+address=$(hyprctl -j clients | jq -r 'first(.[] | select(.class == "qalculate-gtk") | .address) // empty')
+if [[ -z $address ]]; then
+    exec gtk-launch qalculate-gtk
+elif [[ $(hyprctl -j activewindow | jq -r .address) == "$address" ]]; then
+    exec hyprctl dispatch "hl.dsp.window.close({window='address:$address'})"
+else
+    exec hyprctl dispatch "hl.dsp.focus({window='address:$address'})"
+fi

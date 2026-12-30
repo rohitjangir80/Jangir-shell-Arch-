@@ -50,7 +50,7 @@ def render_load(previous, current, elapsed):
 def nvidia_load(device):
     if not device:
         return "-"
-    if read(device + "/power/runtime_status") in ("suspended", "suspending"):
+    if read(device + "/power/runtime_status") != "active":
         return "sleep"
     try:
         value = subprocess.check_output(
@@ -71,7 +71,7 @@ def main():
         now = time.monotonic_ns()
         print(render_load(previous, current, now - last), nvidia_load(device), flush=True)
         last, previous = now, current
-        time.sleep(2)
+        time.sleep(5)
 
 
 if __name__ == "__main__":

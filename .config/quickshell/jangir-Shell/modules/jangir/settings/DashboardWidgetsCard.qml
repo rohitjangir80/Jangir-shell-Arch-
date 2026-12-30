@@ -1,218 +1,191 @@
+pragma ComponentBehavior: Bound
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
 import qs.services
 import qs.modules.common
 import qs.modules.common.widgets
 
 DashboardCard {
     id: root
+    property string title
+    property string icon
+    property var tileShape
+    readonly property var prefs: Config.options.background.widgets
+    readonly property color ink: Appearance.colors.colOnLayer1
+    readonly property color accent: pager?.accent ?? Appearance.colors.colPrimary
+    property bool enabledOnly: false
 
-    property string title: ""
-    property string icon: "widgets"
-    property var tileShape: MaterialShape.Shape.Flower
-
-    readonly property int starredCount: DesktopWidgets.catalog.filter(w => DesktopWidgets.isStarred(w.key)).length
-    readonly property int tileMinWidth: 170
-    readonly property int columns: Math.max(2, Math.min(7, Math.floor(grid.width / tileMinWidth)))
-
-    tint: Appearance.colors.colLayer1
-
-    ColumnLayout {
+    RowLayout {
         anchors.fill: parent
         anchors.margins: 16
-        spacing: 12
-
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 12
-
-            MaterialShapeWrappedMaterialSymbol {
-                shape: root.tileShape
-                text: root.icon
-                iconSize: 26
-                fill: 1
-                padding: 11
-                color: Appearance.colors.colTertiary
-                colSymbol: Appearance.colors.colOnTertiary
-            }
-
-            ColumnLayout {
-                spacing: 0
-
-                StyledText {
-                    text: root.title
-                    font.pixelSize: Appearance.font.pixelSize.larger
-                    font.weight: Font.DemiBold
-                    color: Appearance.colors.colOnLayer1
-                }
-                StyledText {
-                    text: Translation.tr("%1 on the desktop · %2 in the menu").arg(DesktopWidgets.enabledCount).arg(root.starredCount)
-                    font.pixelSize: Appearance.font.pixelSize.smaller
-                    color: Appearance.colors.colSubtext
-                }
-            }
-
-            Item { Layout.fillWidth: true }
-
-            Rectangle {
-                implicitHeight: 32
-                implicitWidth: hint.implicitWidth + 28
-                radius: 16
-                color: Appearance.colors.colSecondaryContainer
-
-                RowLayout {
-                    id: hint
-                    anchors.centerIn: parent
-                    spacing: 6
-
-                    MaterialSymbol {
-                        text: "star"
-                        fill: 1
-                        iconSize: 16
-                        color: Appearance.colors.colTertiary
-                    }
-                    StyledText {
-                        text: Translation.tr("Shown in the desktop menu")
-                        font.pixelSize: Appearance.font.pixelSize.smaller
-                        color: Appearance.colors.colOnSecondaryContainer
-                    }
-                }
-            }
-        }
-
-        ConfigSwitch {
-            buttonIcon: "palette"
-            text: Translation.tr("Match wallpaper colors")
-            checked: Config.options.background.widgets.matchWallpaperColors
-            onCheckedChanged: Config.options.background.widgets.matchWallpaperColors = checked
-        }
-        WidgetGlassControl {}
-
-        GridLayout {
-            id: grid
-            Layout.fillWidth: true
+        spacing: 18
+        ColumnLayout {
+            Layout.preferredWidth: Math.min(root.width*0.38,365)
             Layout.fillHeight: true
-            columns: root.columns
-            rowSpacing: 10
-            columnSpacing: 10
-            uniformCellWidths: true
-            uniformCellHeights: true
-
-            Repeater {
-                model: DesktopWidgets.catalog
-
-                delegate: Item {
-                    id: tile
-                    required property var modelData
-                    required property int index
-
-                    readonly property bool on: DesktopWidgets.isEnabled(modelData.key)
-                    readonly property bool starred: DesktopWidgets.isStarred(modelData.key)
-
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: 96
-
-                    RippleButton {
+            spacing: 8
+            Item {
+                id: preview
+                Layout.fillHeight: true
+                Layout.fillWidth: true
+                Layout.minimumHeight: 102
+                layer.enabled: true
+                layer.effect: OpacityMask {
+                    maskSource: Rectangle { width: preview.width; height: preview.height; radius: 18 }
+                }
+                Item {
+                    id: wallpaper
+                    anchors.fill: parent
+                    Rectangle {
                         anchors.fill: parent
-                        buttonRadius: Appearance.rounding.normal
-                        colBackground: tile.on ? Appearance.colors.colPrimaryContainer : Appearance.colors.colLayer2
-                        colBackgroundHover: tile.on ? Appearance.colors.colPrimaryContainerHover : Appearance.colors.colLayer2Hover
-                        colRipple: tile.on ? Appearance.colors.colPrimaryContainerActive : Appearance.colors.colLayer2Active
-                        downAction: () => {
-                            const key = tile.modelData.key;
-                            const next = !tile.on;
-                            Qt.callLater(() => DesktopWidgets.setEnabled(key, next));
-                        }
-
-                        contentItem: ColumnLayout {
-                            spacing: 0
-
-                            MaterialShapeWrappedMaterialSymbol {
-                                Layout.leftMargin: 2
-                                shape: tile.on ? MaterialShape.Shape.Sunny : MaterialShape.Shape.Circle
-                                text: tile.modelData.icon
-                                iconSize: 22
-                                fill: tile.on ? 1 : 0
-                                padding: 10
-                                color: tile.on ? Appearance.colors.colPrimary : Appearance.colors.colSecondaryContainer
-                                colSymbol: tile.on ? Appearance.colors.colOnPrimary : Appearance.colors.colOnSecondaryContainer
-                            }
-
-                            Item { Layout.fillHeight: true }
-
-                            StyledText {
-                                Layout.fillWidth: true
-                                text: tile.modelData.name
-                                elide: Text.ElideRight
-                                font.pixelSize: Appearance.font.pixelSize.normal
-                                font.weight: Font.Medium
-                                color: tile.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colOnLayer2
-                            }
-                            StyledText {
-                                text: tile.on ? Translation.tr("On desktop") : Translation.tr("Off")
-                                font.pixelSize: Appearance.font.pixelSize.smaller
-                                color: tile.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
-                                opacity: tile.on ? 0.75 : 1
-                            }
+                        gradient: Gradient {
+                            GradientStop { position: 0; color: root.accent }
+                            GradientStop { position: 1; color: Appearance.colors.colTertiary }
                         }
                     }
-
-                    RippleButton {
-                        id: styleButton
-                        visible: DesktopWidgets.styledKeys.includes(tile.modelData.key)
-                        readonly property bool selectedStyle: DesktopWidgets.usesAurora(tile.modelData.key)
-                        anchors.right: starButton.left
-                        anchors.top: starButton.top
-                        implicitWidth: 30
-                        implicitHeight: 30
-                        buttonRadius: 15
-                        colBackground: selectedStyle ? "#1266cc" : "transparent"
-                        colBackgroundHover: selectedStyle ? "#1679ed" : Appearance.colors.colLayer2Hover
-                        downAction: () => DesktopWidgets.toggleAurora(tile.modelData.key)
-                        contentItem: MaterialSymbol {
-                            anchors.centerIn: parent
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: "auto_awesome"
-                            iconSize: 18
-                            color: styleButton.selectedStyle ? "white" : Appearance.colors.colOnLayer1
-                        }
-                        StyledToolTip { text: styleButton.selectedStyle ? Translation.tr("Restore original style") : Translation.tr("Use Aurora style") }
+                    Image {
+                        anchors.fill: parent
+                        source: DesktopWidgets.artwork || ""
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        sourceSize.width: 720
                     }
-
-                    RippleButton {
-                        id: starButton
-                        anchors.top: parent.top
-                        anchors.right: parent.right
-                        anchors.margins: 6
-                        implicitWidth: 30
-                        implicitHeight: 30
-                        buttonRadius: 15
-                        colBackground: "transparent"
-                        colBackgroundHover: tile.on ? Appearance.colors.colPrimaryContainerHover : Appearance.colors.colLayer2Hover
-                        colRipple: tile.on ? Appearance.colors.colPrimaryContainerActive : Appearance.colors.colLayer2Active
-                        downAction: () => {
-                            const key = tile.modelData.key;
-                            starPop.restart();
-                            Qt.callLater(() => DesktopWidgets.toggleStar(key));
+                }
+                WidgetCard {
+                    id: sample
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width-36,210)
+                    height: Math.min(parent.height-22,102)
+                    radius: 19
+                    widget: preview
+                    tint: "#172038"
+                    RowLayout {
+                        anchors.centerIn: parent
+                        spacing: 12
+                        MaterialSymbol { text: "calendar_month"; iconSize: 29; color: "#ffffff" }
+                        Column {
+                            Text { text: Qt.formatTime(DateTime.clock.date,"hh:mm"); font.pixelSize: 24; font.weight: Font.DemiBold; color: "white" }
+                            Text { text: Qt.formatDate(DateTime.clock.date,"ddd, d MMM"); font.pixelSize: 12; color: "white" }
                         }
-
-                        SequentialAnimation {
-                            id: starPop
-                            NumberAnimation { target: starIcon; property: "scale"; to: 0.6; duration: 90; easing.type: Easing.InQuad }
-                            SpringAnimation { target: starIcon; property: "scale"; to: 1; spring: 4; damping: 0.22 }
+                    }
+                }
+                readonly property Item wallpaperItem: wallpaper
+                readonly property real glassLevel: root.prefs.glassIntensity/100
+                readonly property var wallPalette: DesktopWidgets.palette
+                readonly property bool auroraStyle: false
+            }
+            WidgetGlassControl { accent: root.accent }
+            RowLayout {
+                Layout.fillWidth: true
+                WidgetPill { paletteSource: root;
+                    Layout.fillWidth: true
+                    label: "Wallpaper"; symbol: "palette"
+                    selected: root.prefs.matchWallpaperColors
+                    onClicked: root.prefs.matchWallpaperColors = !selected
+                    ToolTip.visible: wallpaperHover.hovered
+                    ToolTip.text: "Match wallpaper colors"
+                    HoverHandler { id: wallpaperHover }
+                }
+                WidgetPill { paletteSource: root;
+                    Layout.fillWidth: true
+                    label: "Shadow"; symbol: "shadow"
+                    selected: root.prefs.shadow
+                    onClicked: root.prefs.shadow = !selected
+                }
+            }
+        }
+        Rectangle { implicitWidth: 1; Layout.fillHeight: true; color: Qt.alpha(root.ink,0.10) }
+        ColumnLayout {
+            Layout.fillWidth: true; Layout.fillHeight: true
+            spacing: 9
+            RowLayout {
+                Layout.fillWidth: true
+                Text {
+                    text: root.title; color: root.ink; font.pixelSize: 19; font.weight: Font.DemiBold
+                    Layout.fillWidth: true; elide: Text.ElideRight
+                }
+                WidgetPill { paletteSource: root;
+                    symbol: selected ? "lock" : "lock_open"
+                    label: selected ? "Locked" : "Unlocked"
+                    selected: Config.options.background.widgetsLocked
+                    onClicked: Config.options.background.widgetsLocked = !selected
+                }
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                WidgetPill { paletteSource: root; label: "All"; selected: !root.enabledOnly; onClicked: root.enabledOnly = false }
+                WidgetPill { paletteSource: root; label: "Active · " + DesktopWidgets.enabledCount; selected: root.enabledOnly; onClicked: root.enabledOnly = true }
+                Item { Layout.fillWidth: true }
+                Text { text: "⊞  Placement"; color: Appearance.colors.colSubtext; font.pixelSize: 12 }
+            }
+            ListView {
+                id: library
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                spacing: 5
+                model: root.enabledOnly ? DesktopWidgets.catalog.filter(w => DesktopWidgets.isEnabled(w.key)) : DesktopWidgets.catalog
+                ScrollBar.vertical: ScrollBar {}
+                Text {
+                    anchors.centerIn: parent; visible: !library.count
+                    text: "Choose All to enable a widget"; color: root.ink
+                }
+                delegate: Rectangle {
+                    id: entry
+                    required property var modelData
+                    readonly property string key: modelData.key
+                    readonly property bool enabledWidget: DesktopWidgets.isEnabled(key)
+                    readonly property var control: {
+                        if (DesktopWidgets.layouts[key]) return DesktopWidgets.layoutControl(key)
+                        if (key === "clock") return SettingsQuickControls.controls["desktop:Clock style"]
+                        if (key === "visualizer") return {
+                            options: DesktopWidgets.visualizerStyles,
+                            get: () => DesktopWidgets.visualizerStyle,
+                            set: v => { root.prefs.visualizer.style = v }
                         }
-
-                        contentItem: MaterialSymbol {
-                            id: starIcon
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            text: "star"
-                            fill: tile.starred ? 1 : 0
-                            iconSize: 20
-                            color: tile.starred ? Appearance.colors.colTertiary : (tile.on ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext)
-                            opacity: tile.starred ? 1 : 0.55
+                        return null
+                    }
+                    width: library.width-10; height: 54; radius: 15
+                    color: Qt.alpha(entry.enabledWidget ? root.accent : root.ink,entry.enabledWidget ? 0.10 : 0.035)
+                    RowLayout {
+                        anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 6
+                        MaterialSymbol {
+                            visible: library.width > 400
+                            text: entry.modelData.icon; iconSize: 21; color: entry.enabledWidget ? root.accent : root.ink
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: entry.modelData.name; font.pixelSize: 14; color: root.ink
+                            elide: Text.ElideRight
+                        }
+                        StyledComboBox {
+                            visible: !!entry.control
+                            Layout.fillWidth: false
+                            Layout.preferredWidth: library.width > 440 ? 159 : 119
+                            Layout.preferredHeight: 34
+                            textRole: "displayName"
+                            model: (entry.control?.options ?? []).map(o => ({displayName:o.displayName,value:o.value}))
+                            currentIndex: model.findIndex(o => o.value === entry.control?.get())
+                            onActivated: i => entry.control.set(model[i].value)
+                        }
+                        MaterialSymbol {
+                            visible: DesktopWidgets.styledKeys.includes(entry.key) && library.width > 435
+                            text: "auto_awesome"; iconSize: 19
+                            color: DesktopWidgets.usesAurora(entry.key) ? root.accent : Qt.alpha(root.ink,0.42)
+                            TapHandler { onTapped: DesktopWidgets.toggleAurora(entry.key) }
+                            HoverHandler { id: glow; cursorShape: Qt.PointingHandCursor }
+                            ToolTip.visible: glow.hovered
+                            ToolTip.text: "Toggle Aurora style"
+                        }
+                        WidgetPositionButton {
+                            widgetKey: entry.key
+                            widgetName: entry.modelData.name
+                            accent: root.accent
+                        }
+                        StyledSwitch {
+                            checked: entry.enabledWidget
+                            onClicked: DesktopWidgets.setEnabled(entry.key,!entry.enabledWidget)
                         }
                     }
                 }

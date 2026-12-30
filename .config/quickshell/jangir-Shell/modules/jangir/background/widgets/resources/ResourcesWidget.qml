@@ -39,58 +39,70 @@ AbstractBackgroundWidget {
             radius: statCard.radius
             border.color: Qt.alpha(statCard.auroraAccent, 0.32)
             gradient: Gradient {
-                GradientStop { position: 0; color: Qt.alpha(Qt.tint((root.wallPalette?.base ?? "#17232e"), Qt.alpha(statCard.auroraAccent, 0.15)), 1 - root.glassLevel * 0.47) }
-                GradientStop { position: 1; color: Qt.alpha((root.wallPalette?.base ?? "#151d2c"), 1 - root.glassLevel * 0.47) }
+                GradientStop { position: 0; color: Qt.alpha(Qt.tint((root.wallPalette?.base ?? "#17232e"), Qt.alpha(statCard.auroraAccent, 0.15)), root.surfaceOpacity) }
+                GradientStop { position: 1; color: Qt.alpha((root.wallPalette?.base ?? "#151d2c"), root.surfaceOpacity) }
             }
         }
-        Canvas {
-            id: gauge
-            anchors.centerIn: parent
-            width: 104; height: 104
-            property real fraction: Math.max(0,Math.min(1,(parseInt(statCard.value) || 0)/100))
-            Behavior on fraction { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
-            readonly property color arcColor: statCard.auroraAccent
-            onArcColorChanged: requestPaint()
-            onFractionChanged: requestPaint()
-            onPaint: {
-                const ctx = getContext("2d")
-                ctx.clearRect(0,0,width,height)
-                ctx.lineCap = "round"
-                ctx.lineWidth = 5
-                const start = Math.PI * 0.74
-                const sweep = Math.PI * 1.52
-                ctx.strokeStyle = "#25ffffff"
-                ctx.beginPath()
-                ctx.arc(52,52,46,start,start+sweep)
-                ctx.stroke()
-                if (fraction > 0) {
-                    ctx.strokeStyle = arcColor
+        MeterFace {
+            anchors.fill: parent
+            visible: root.contentStyle !== "Original"
+            label: statCard.label
+            reading: statCard.value
+            accent: statCard.auroraAccent
+            orbit: root.contentStyle === "Orbit"
+        }
+        Item {
+            anchors.fill: parent
+            visible: root.contentStyle === "Original"
+            Canvas {
+                id: gauge
+                anchors.centerIn: parent
+                width: 104; height: 104
+                property real fraction: Math.max(0,Math.min(1,(parseInt(statCard.value) || 0)/100))
+                Behavior on fraction { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                readonly property color arcColor: statCard.auroraAccent
+                onArcColorChanged: requestPaint()
+                onFractionChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.clearRect(0,0,width,height)
+                    ctx.lineCap = "round"
+                    ctx.lineWidth = 5
+                    const start = Math.PI * 0.74
+                    const sweep = Math.PI * 1.52
+                    ctx.strokeStyle = "#25ffffff"
                     ctx.beginPath()
-                    ctx.arc(52,52,46,start,start+sweep*fraction)
+                    ctx.arc(52,52,46,start,start+sweep)
                     ctx.stroke()
+                    if (fraction > 0) {
+                        ctx.strokeStyle = arcColor
+                        ctx.beginPath()
+                        ctx.arc(52,52,46,start,start+sweep*fraction)
+                        ctx.stroke()
+                    }
                 }
             }
-        }
-        MaterialSymbol {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 26
-            text: statCard.icon
-            iconSize: 20
-            color: statCard.auroraAccent
-            fill: 1
-        }
-        Text {
-            anchors.centerIn: parent
-            text: statCard.value
-            font { pixelSize: 23; weight: Font.DemiBold }
-            color: "#f3f8ff"
-        }
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 87
-            text: statCard.label.toUpperCase()
-            font { pixelSize: 10; weight: Font.Bold; letterSpacing: 1.1 }
-            color: statCard.auroraAccent
+            MaterialSymbol {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 26
+                text: statCard.icon
+                iconSize: 20
+                color: statCard.auroraAccent
+                fill: 1
+            }
+            Text {
+                anchors.centerIn: parent
+                text: statCard.value
+                font { pixelSize: 23; weight: Font.DemiBold }
+                color: "#f3f8ff"
+            }
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: 87
+                text: statCard.label.toUpperCase()
+                font { pixelSize: 10; weight: Font.Bold; letterSpacing: 1.1 }
+                color: statCard.auroraAccent
+            }
         }
     }
 

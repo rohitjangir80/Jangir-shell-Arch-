@@ -38,7 +38,29 @@ AbstractBackgroundWidget {
         anchors.fill: parent
         widget: root
         auroraAccent: (root.wallPalette?.secondary ?? "#a793ff")
+        Rectangle {
+            anchors.fill: parent
+            visible: root.contentStyle !== "Original"
+            color: Qt.alpha(root.wallPalette?.base ?? "#161926",root.surfaceOpacity)
+            radius: parent.radius
+            Row {
+                anchors.fill: parent
+                Repeater {
+                    model: 2
+                    MeterFace {
+                        required property int index
+                        width: root.width/2; height: root.height
+                        label: index ? "NVIDIA" : "Intel"
+                        readonly property string value: index ? root.nvidia : root.intel
+                        reading: value === "sleep" ? "Asleep" : value === "-" ? "—" : value+"%"
+                        accent: index ? (root.wallPalette?.primary ?? "#72dfbe") : (root.wallPalette?.secondary ?? "#a89aff")
+                        orbit: root.contentStyle === "Orbit"
+                    }
+                }
+            }
+        }
         ColumnLayout {
+            visible: root.contentStyle === "Original"
             anchors.fill: parent
             anchors.margins: 17
             spacing: 6

@@ -11,26 +11,7 @@ import Quickshell.Io
 import Quickshell.Services.Mpris
 import Qt5Compat.GraphicalEffects
 
-// A 10-band live equalizer. Talks to EasyEffects through scripts/eq/equalizer.sh
-// (all of that plumbing - refresh/setBand/saveChanges/applyPreset/eqGetProc -
-// is unchanged from before, only the UI built on top of it is new).
-//
-// The layout is split the way a lot of Material 3 Expressive surfaces are:
-// a ratio-sized rail on the left carrying the "who/what" (now playing +
-// presets, ~34% of the body width), and an open area on the right - roughly
-// two thirds of the popup - that is the actual instrument: 10 horizontal
-// StyledSliders in a 2-column stack. Both sides sit in matched Panel
-// containers (see the Panel component below) so they read as one
-// consistent pair of cards rather than a bordered rail beside bare content.
-//
-// Each band is a real StyledSlider (the same slider component the seek bar
-// below uses, and the one the old vertical version rotated -90deg to stand
-// upright) - kept flat/horizontal here instead, since that's the layout
-// that's staying. Frequency label on the left, live dB readout on the
-// right, native slider fill/handle/tooltip in between. Color is put to
-// work too: each slider's hue drifts from the tinted primary (bass) to the
-// tinted secondary (treble) so the whole cluster reads as one continuous
-// gradient instead of ten identical bars.
+// Both music views share this controller and send whole curves to EasyEffects.
 Item {
     id: root
 
@@ -63,6 +44,19 @@ Item {
     // own output-gain) - independent of preset/curve, so it survives
     // switching presets rather than resetting with them.
     property real preamp: 0
+    property int space: 0
+    readonly property var rooms: ["Off","Room","Studio","Hall"]
+    function setSpace(index) {
+        space = index
+        pending = true
+        liveApplyTimer.restart()
+    }
+    function submit(args) {
+        liveApplyTimer.stop()
+        const mix = {preset: presetName, preamp: Math.round(preamp), space: space}
+        bands.forEach((v,i) => mix["b"+(i+1)] = Math.round(v))
+        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "snapshot", JSON.stringify(mix)].concat(args))
+    }
     readonly property real preampRange: 12
 
     // Dims the blurred album-art background behind the popup (see the
@@ -237,7 +231,6 @@ Item {
         // re-applying it, even though the real active preset is now Custom.
         EqualizerAutoService.currentPresetName = "Custom"
         root.pending = true
-        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "set_band", String(index + 1), String(Math.round(value))])
         liveApplyTimer.restart()
     }
 
@@ -245,9 +238,8 @@ Item {
     // of whichever curve is active, not part of the curve's identity, so
     // adjusting it shouldn't make the preset display flip to "Custom".
     function setPreamp(value) {
-        root.preamp = value
+        root.preamp = Math.round(value)
         root.pending = true
-        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "set_preamp", String(Math.round(value))])
         liveApplyTimer.restart()
     }
 
@@ -264,7 +256,7 @@ Item {
     // explicitly hitting Save now (see the pill below) - dragging a
     // slider no longer reaches this function at all.
     function saveChanges() {
-        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "save"])
+        root.submit(["save"])
         root.pending = false
         needsSaveRecheckTimer.restart()
     }
@@ -276,7 +268,7 @@ Item {
     // now, but still unsaved, and the Save pill should keep reflecting that
     // until you actually hit it.
     function previewChanges() {
-        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "preview"])
+        root.submit(["preview"])
     }
 
     // Fires shortly after band/preamp sliders go quiet, so you hear the
@@ -288,7 +280,7 @@ Item {
     // audio if done many times a second while actively dragging.
     Timer {
         id: liveApplyTimer
-        interval: 120
+        interval: 250
         repeat: false
         onTriggered: root.previewChanges()
     }
@@ -305,7 +297,7 @@ Item {
         EqualizerAutoService.currentPresetName = name
         root.pending = false
         // ...while the backend writes + loads the matching EasyEffects preset.
-        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "preset", name])
+        root.submit(["preset", name])
         needsSaveRecheckTimer.restart()
     }
 
@@ -357,16 +349,16 @@ Item {
         // See setBand() above - keeps Auto's stale-preset check honest.
         EqualizerAutoService.currentPresetName = name
         root.pending = false
-        Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "preset", name])
+        root.submit(["preset", name])
         needsSaveRecheckTimer.restart()
     }
 
     function saveCustomPreset(name) {
         const trimmed = name.trim()
         if (!trimmed) return
-        const args = ["bash", Directories.eqScriptPath, Directories.eqStateDir, "save_custom", trimmed]
+        const args = ["save_custom", trimmed]
         for (const v of root.bands) args.push(String(Math.round(v)))
-        Quickshell.execDetached(args)
+        root.submit(args)
         const updated = Object.assign({}, root.customPresets)
         updated[trimmed] = root.bands.slice()
         root.customPresets = updated
@@ -571,7 +563,8 @@ Item {
                     // state file, Auto's mirror still gets corrected here.
                     EqualizerAutoService.currentPresetName = root.presetName
                     root.pending = !!data.pending
-                    root.preamp = Number(data.preamp) || 0
+                    root.preamp = Math.min(0, Number(data.preamp) || 0)
+                    root.space = Number(data.space) || 0
                     // Only pick up a value once it's actually a number - an
                     // absent/null .dim (e.g. an eq_state.json from before
                     // this feature existed) should keep whatever's already
@@ -730,70 +723,60 @@ Item {
         color: root.blendedColors.colOnLayer0
     }
 
-    // One band, built on the shell's own StyledSlider - the same real
-    // slider component the old vertical version used (there just rotated
-    // -90deg to stand upright). Kept flat/horizontal here since that's the
-    // layout that's staying: frequency label on the left, the slider filling
-    // the middle, live dB readout on the right.
-    component BandCell: RowLayout {
+    component BandCell: Item {
         id: cell
         required property int index
-        spacing: root.itemSpacing
-
-        readonly property color accent: root.bandAccentColor(cell.index)
-
+        readonly property color accent: root.bandAccentColor(index)
+        readonly property real db: root.bands[index] ?? 0
         StyledText {
-            Layout.preferredWidth: 26
-            font.pixelSize: Appearance.font.pixelSize.smallest
-            font.features: { "tnum": 1 }
+            anchors.horizontalCenter: parent.horizontalCenter
+            color: cell.accent
+            font.pixelSize: 11
+            text: (cell.db > 0 ? "+" : "") + cell.db
+        }
+        Rectangle {
+            anchors.centerIn: parent
+            width: 5
+            height: parent.height - 48
+            radius: 3
+            color: Qt.alpha(cell.accent,0.17)
+            Rectangle {
+                width: parent.width
+                radius: 3
+                height: Math.abs(cell.db)*parent.height/24
+                y: parent.height/2 - (cell.db > 0 ? height : 0)
+                color: cell.accent
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                y: parent.height*(12-cell.db)/24-height/2
+                width: drag.containsMouse ? 20 : 16
+                height: 10
+                radius: 5
+                color: cell.accent
+            }
+        }
+        StyledText {
+            anchors.bottom: parent.bottom
+            anchors.horizontalCenter: parent.horizontalCenter
+            font.pixelSize: 11
             color: root.blendedColors.colSubtext
             text: root.bandLabels[cell.index]
         }
-
-        StyledSlider {
-            id: bandSlider
-            trackWidth: 12
-            trackRadius: 6
-            handleDefaultWidth: 6
-            handleHeight: 26
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            configuration: StyledSlider.Configuration.M
-            from: -root.bandRange
-            to: root.bandRange
-            value: root.bands[cell.index] ?? 0
-            highlightColor: cell.accent
-            trackColor: ColorUtils.transparentize(cell.accent, 0.85)
-            handleColor: cell.accent
-            // The built-in stop-indicator dot (see StyledSlider's TrackDot)
-            // defaults to marking value=1 - meaningful on a normal 0..1
-            // slider, but this one's range is -bandRange..+bandRange, so
-            // that default landed at a near-but-not-quite-center spot with
-            // no relation to 0dB, and never moved when you dragged (it's a
-            // fixed reference mark, not the handle). 0 is the actual center
-            // of this range, i.e. true 0dB - and default dotColor/
-            // dotColorHighlighted are also bumped for contrast, since the
-            // 3px dot was easy to lose against these tinted fills.
-            stopIndicatorValues: [0]
-            dotColor: root.blendedColors.colOnLayer1
-            dotColorHighlighted: root.blendedColors.colOnPrimary
-            usePercentTooltip: false
-            tooltipContent: `${Math.round(value) > 0 ? "+" : ""}${Math.round(value)} dB`
-            onMoved: root.setBand(cell.index, value)
-
-            Behavior on value {
-                enabled: !bandSlider.pressed
-                NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+        MouseArea {
+            id: drag
+            anchors.fill: parent
+            preventStealing: true
+            cursorShape: Qt.SizeVerCursor
+            hoverEnabled: true
+            function adjust(v) {
+                const n = Math.max(-12,Math.min(12,Math.round(v)))
+                if (cell.db !== n) root.setBand(cell.index,n)
             }
-        }
-
-        StyledText {
-            Layout.preferredWidth: 28
-            horizontalAlignment: Text.AlignRight
-            font.pixelSize: Appearance.font.pixelSize.smallest
-            font.features: { "tnum": 1 }
-            color: cell.accent
-            text: `${Math.round(root.bands[cell.index] ?? 0) > 0 ? "+" : ""}${Math.round(root.bands[cell.index] ?? 0)}`
+            onPressed: m => adjust((height/2-m.y)*24/(height-48))
+            onPositionChanged: m => { if (pressed) adjust((height/2-m.y)*24/(height-48)) }
+            onWheel: w => adjust(cell.db+Math.sign(w.angleDelta.y))
+            onDoubleClicked: adjust(0)
         }
     }
 
@@ -1843,7 +1826,7 @@ Item {
                                 spacing: root.sectionSpacing
 
                                 PanelHeader {
-                                    text: Translation.tr("Bands")
+                                    text: Translation.tr("Frequency • dB     /     Auto headroom")
                                 }
 
                                 // Purely visual read-out of the current curve shape -
@@ -2066,24 +2049,45 @@ Item {
                                     }
                                 }
 
-                                GridLayout {
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    Layout.minimumHeight: implicitHeight
-                                    columns: 2
-                                    columnSpacing: root.itemSpacing
-                                    rowSpacing: root.itemSpacing
-
+                                    spacing: 2
                                     Repeater {
                                         model: root.bandLabels.length
                                         delegate: BandCell {
                                             Layout.fillWidth: true
-                                            Layout.preferredWidth: 0
-                                            Layout.preferredHeight: 34
-                                            Layout.minimumHeight: 34
+                                            Layout.preferredWidth: 1
+                                            Layout.preferredHeight: 142
                                         }
                                     }
                                 }
-
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    StyledText { text: "Reverb" }
+                                    Repeater {
+                                        model: root.rooms
+                                        delegate: Rectangle {
+                                            id: room
+                                            required property int index
+                                            required property string modelData
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 32
+                                            radius: 16
+                                            color: root.space === index ? root.blendedColors.colPrimary : Qt.alpha(root.blendedColors.colPrimary,0.12)
+                                            StyledText {
+                                                anchors.centerIn: parent
+                                                text: room.modelData
+                                                font.pixelSize: 12
+                                                color: root.space === room.index ? root.blendedColors.colOnPrimary : root.blendedColors.colPrimary
+                                            }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.setSpace(room.index)
+                                            }
+                                        }
+                                    }
+                                }
                                 Rectangle {
                                     Layout.fillWidth: true
                                     Layout.minimumHeight: implicitHeight
@@ -2474,7 +2478,7 @@ Item {
                                         font.pixelSize: Appearance.font.pixelSize.smallest
                                         font.features: { "tnum": 1 }
                                         color: root.blendedColors.colSubtext
-                                        text: Translation.tr("Pre")
+                                        text: Translation.tr("Trim")
                                     }
 
                                     StyledSlider {
@@ -2482,7 +2486,7 @@ Item {
                                         Layout.fillWidth: true
                                         configuration: StyledSlider.Configuration.M
                                         from: -root.preampRange
-                                        to: root.preampRange
+                                        to: 0
                                         value: root.preamp
                                         highlightColor: root.blendedColors.colPrimary
                                         trackColor: ColorUtils.transparentize(root.blendedColors.colPrimary, 0.85)

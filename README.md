@@ -1,18 +1,31 @@
 <div align="center">
 
-# jangir-Shell
+# Jangir Shell
 
-**Arch Linux · Hyprland · Quickshell**
+**Arch Linux　 /　 Hyprland　 /　 Quickshell**
 
-A desktop with a compact island, movable widgets and a music player with a live equalizer.
+![Twilight desktop with a mountain skyline, calendar and audio visualizer](docs/images/twilight.webp)
 
-[Gallery](#gallery)　·　[Install](#install)　·　[Shortcuts](#keyboard-shortcuts)　·　[Audio](AUDIO.md)　·　[Downloads](#aria2-downloads)　·　[Restore](#restore)
-
-![Twilight desktop with a mountain skyline, calendar, GPU meters and a rainbow audio visualizer](docs/images/twilight.webp)
+[Install](#install)　·　[Customize](#customize)　·　[Gallery](#gallery)　·　[Shortcuts](#keyboard-shortcuts)　·　[Audio](AUDIO.md)　·　[Restore](#restore)
 
 </div>
 
+## Customize
+
+Press **Super + I** to open Settings. Search for the labels below to jump to a control.
+
+| Area | Try this |
+| --- | --- |
+| Interface → Launcher and clipboard | Choose Grid, Spotlight, List or Compact for apps. Keep clipboard history in a right-side Journal, a bottom strip of Cards, a Compact list or Classic view. Each panel has six motion options, including Instant. |
+| Interface → Overview | **Super + Tab** opens a gallery with live previews. Choose Niri Like for a vertical workspace timeline. Drag a preview to move a window. |
+| Hyprland → Animations | Pick a preset, adjust window duration and drag the two Bézier handles. Reset restores preset timing. Workspaces keep their horizontal transitions. |
+| Island | Choose a bar and control panel layout. Tune the island animation independently of desktop windows. |
+| Desktop | Position widgets on a nine-point grid or use free placement. Adjust glass intensity, transparency and blur. Vesper can pick its own clock color from the wallpaper. |
+| Sound | **Super + A** opens the player. Adjust the ten-band EQ, try Room, Studio or Hall, then save your mix. |
+
 ## Gallery
+
+Some captures show earlier panel layouts. The controls above describe the current release.
 
 ### Inside the island
 
@@ -20,7 +33,7 @@ Press **Super + N** for controls. Tap the coffee cup to keep the screen awake du
 
 | Quick controls | Planner |
 | :---: | :---: |
-| ![Lagoon toggles with brightness and volume sliders](docs/images/controls.webp) | ![Media controls and monthly calendar](docs/images/planner.webp) |
+| ![Island quick controls](docs/images/controls.webp) | ![Media controls and monthly calendar](docs/images/planner.webp) |
 | Choose Lagoon, Rose Quartz, Graphite or Follow island in **Settings → Island → Control panel style**. | Check the calendar and manage tasks in the Planner tab. |
 
 | Storage cleanup | Screen time |
@@ -30,7 +43,7 @@ Press **Super + N** for controls. Tap the coffee cup to keep the screen awake du
 
 ### Music and equalizer
 
-Press **Super + A** to open the player. The record spins during playback and the waveform follows the music. Drag the top handle to move the panel, or double-click it to reset its position.
+Press **Super + A** to open the player. The record spins during playback and an animated constellation follows the EQ curve. Drag the top handle to move the panel, or double-click it to reset its position.
 
 | Now playing | Advanced mixer |
 | :---: | :---: |
@@ -62,7 +75,7 @@ Save your work and run the following from a TTY or another desktop session. The 
 
 ```bash
 sudo pacman -Syu --needed git
-git clone --depth 1 https://github.com/rohitjangir80/Arch-hyprland-dot-files-.git jangir-Shell
+git clone --depth 1 https://github.com/rohitjangir80/Jangir-shell-Arch-.git jangir-Shell
 cd jangir-Shell
 ./install.sh --dry-run
 ./install.sh
@@ -87,6 +100,9 @@ On supported ASUS laptops, install `asusctl` and `rog-control-center` and check 
 | Armoury Crate (XF86Launch3) | Toggle the floating ROG Control Center window on ASUS laptops |
 | Super + Return | Open a terminal |
 | Super + I | Open or close Settings |
+| Super + V | Search clipboard history |
+| Super + Tab | View workspaces and move windows |
+| Alt + R | Toggle Qalculate |
 | Super + D | Toggle the Quickshell app launcher |
 | Super + A | Open the music player and EQ |
 | Super + N | Open controls |
@@ -139,6 +155,16 @@ Open a magnet link or a local torrent file and click Download to queue it in `~/
 ## Okular
 
 The PDF reader uses Tidal Glass, a deep blue canvas and warm ivory paper. Press **F7** to open the compact sidebar. For original document colors, disable **Change colors** under **Settings → Configure Okular → Accessibility**.
+
+## Optional WARP panel
+
+If you already use Cloudflare’s `warp-cli`, run `qs -d -c warp-panel` to open the status and connection controls. The installer leaves WARP registration and network settings to you.
+
+## Optional browser styling
+
+**Zen** · Open `about:support` to locate the active profile. Back up any existing styles, then merge [the Zen styles](extras/zen) into its `chrome/` directory. Enable `toolkit.legacyUserProfileCustomizations.stylesheets` in `about:config` and restart Zen.
+
+**Brave** · The installer includes the JangirDusk GTK theme. Use Brave’s GTK appearance setting and launch with `GTK_THEME=JangirDusk brave`. The [optional desktop entry](extras/brave-browser.desktop) uses the same theme. Browser profiles, history and extensions stay local.
 
 ## Credits
 

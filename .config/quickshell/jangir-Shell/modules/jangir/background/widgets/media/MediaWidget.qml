@@ -140,9 +140,11 @@ AbstractBackgroundWidget {
             NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
         }
 
+        Component { id: customFace; RecordPlayer { widget: root } }
         Loader {
             anchors.fill: parent
             sourceComponent: {
+                if (root.contentStyle !== "Original") return customFace
                 if (root.sizeMode === "1x1") return oneByOneContent
                 if (root.sizeMode === "1x2") return oneByTwoContent
                 if (root.sizeMode === "2x2") return twoByTwoContent
@@ -546,64 +548,16 @@ AbstractBackgroundWidget {
                 id: wide
                 readonly property bool large: root.sizeMode === "2x3"
                 readonly property color accent: (root.wallPalette?.primary ?? "#8de6d2")
-                readonly property bool playing: root.currentPlayer?.isPlaying ?? false
-                function clock(seconds) {
-                    const n = Math.max(0, Math.floor(seconds || 0))
-                    return Math.floor(n / 60) + ":" + String(n % 60).padStart(2,"0")
-                }
-                readonly property string playerName: (root.currentPlayer?.dbusName ?? "").replace(/^org\.mpris\.MediaPlayer2\./, "")
-                readonly property string trackKey: JSON.stringify([playerName, root.currentPlayer?.trackTitle,
-                    root.currentPlayer?.trackArtists, root.currentPlayer?.metadata?.["mpris:trackid"]])
-                readonly property real durationSeconds: Math.max(0, root.currentPlayer?.length ?? 0)
-                property real sampledSeconds: -1
-                readonly property real elapsed: {
-                    const seconds = sampledSeconds >= 0 ? sampledSeconds : (root.currentPlayer?.position ?? 0)
-                    return Math.max(0, Math.min(seconds, durationSeconds || Infinity))
-                }
-                function refreshPosition() {
-                    if (!visible || !playerName || positionQuery.running) return
-                    positionQuery.key = trackKey
-                    positionQuery.command = ["playerctl", "--player", playerName, "position"]
-                    positionQuery.running = true
-                }
-                onTrackKeyChanged: {
-                    sampledSeconds = 0
-                    Qt.callLater(refreshPosition)
-                }
-                onPlayingChanged: Qt.callLater(refreshPosition)
-                onVisibleChanged: if (visible) Qt.callLater(refreshPosition)
-                Component.onCompleted: Qt.callLater(refreshPosition)
-                // Query the player itself. Emitting positionChanged only rereads
-                // Quickshell's extrapolated clock, which can drift across tracks.
-                Process {
-                    id: positionQuery
-                    property string key
-                    stdout: StdioCollector {
-                        onStreamFinished: {
-                            if (positionQuery.key !== wide.trackKey) {
-                                Qt.callLater(wide.refreshPosition)
-                                return
-                            }
-                            const seconds = Number(text.trim())
-                            wide.sampledSeconds = text.trim() && isFinite(seconds) ? seconds : -1
-                        }
-                    }
-                }
-                Timer {
-                    running: wide.visible && wide.playing && !!wide.playerName
-                    interval: 1000
-                    repeat: true
-                    onTriggered: wide.refreshPosition()
-                }
+                MediaTimeline { id: timeline; player: root.currentPlayer }
                 Rectangle {
                     anchors.fill: parent
                     radius: card.radius
                     border.color: (root.wallPalette ? Qt.alpha(root.wallPalette.primary, 0.259) : "#428ce5db")
                     gradient: Gradient {
                         orientation: Gradient.Horizontal
-                        GradientStop { position: 0; color: Qt.alpha((root.wallPalette?.start ?? "#294649"), 1 - root.glassLevel * 0.47) }
-                        GradientStop { position: 0.55; color: Qt.alpha((root.wallPalette?.base ?? "#16222d"), 1 - root.glassLevel * 0.47) }
-                        GradientStop { position: 1; color: Qt.alpha((root.wallPalette?.end ?? "#302b47"), 1 - root.glassLevel * 0.47) }
+                        GradientStop { position: 0; color: Qt.alpha((root.wallPalette?.start ?? "#294649"), root.surfaceOpacity) }
+                        GradientStop { position: 0.55; color: Qt.alpha((root.wallPalette?.base ?? "#16222d"), root.surfaceOpacity) }
+                        GradientStop { position: 1; color: Qt.alpha((root.wallPalette?.end ?? "#302b47"), root.surfaceOpacity) }
                     }
                 }
                 Item {
@@ -714,7 +668,7 @@ AbstractBackgroundWidget {
                     height: wide.large ? 192 : 102
                     Text {
                         visible: wide.large
-                        text: wide.playing ? "NOW PLAYING" : root.currentPlayer ? "PAUSED" : "MUSIC"
+                        text: timeline.playing ? "NOW PLAYING" : root.currentPlayer ? "PAUSED" : "MUSIC"
                         color: wide.accent
                         font { pixelSize: 10; bold: true; letterSpacing: 1.8 }
                     }
@@ -749,7 +703,7 @@ AbstractBackgroundWidget {
                         color: "#25ffffff"
                         Rectangle {
                             height: parent.height
-                            width: parent.width * (wide.durationSeconds > 0 ? wide.elapsed / wide.durationSeconds : 0)
+                            width: parent.width * (timeline.durationSeconds > 0 ? timeline.elapsed / timeline.durationSeconds : 0)
                             radius: 2
                             gradient: Gradient {
                                 orientation: Gradient.Horizontal
@@ -762,7 +716,7 @@ AbstractBackgroundWidget {
                     Text {
                         anchors.left: parent.left
                         anchors.verticalCenter: transport.verticalCenter
-                        text: wide.clock(wide.elapsed)
+                        text: timeline.clock(timeline.elapsed)
                         font.pixelSize: 11
                         color: "#c3d4db"
                     }
@@ -773,7 +727,7 @@ AbstractBackgroundWidget {
                         anchors.bottomMargin: wide.large ? 8 : 2
                         spacing: wide.large ? 3 : 9
                         Repeater {
-                            model: ["skip_previous",wide.playing ? "pause" : "play_arrow","skip_next"]
+                            model: ["skip_previous",timeline.playing ? "pause" : "play_arrow","skip_next"]
                             delegate: Rectangle {
                                 required property string modelData
                                 required property int index
@@ -806,7 +760,7 @@ AbstractBackgroundWidget {
                     Text {
                         anchors.right: parent.right
                         anchors.verticalCenter: transport.verticalCenter
-                        text: wide.durationSeconds > 0 ? wide.clock(wide.durationSeconds) : "–:––"
+                        text: timeline.durationSeconds > 0 ? timeline.clock(timeline.durationSeconds) : "–:––"
                         font.pixelSize: 11
                         color: "#c3d4db"
                     }

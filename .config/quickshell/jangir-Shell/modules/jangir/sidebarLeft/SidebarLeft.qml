@@ -15,11 +15,23 @@ import Qt5Compat.GraphicalEffects
 Scope {
     id: root
     property bool advanced: false
-    Connections {
-        target: GlobalStates
-        function onSidebarLeftOpenChanged() {
-            if (!GlobalStates.sidebarLeftOpen) root.advanced = false
-        }
+    // Keep the window alive through the exit, including a mid-flight reversal.
+    property real unfold: 0
+    readonly property bool showing: GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
+    onShowingChanged: animatePanel()
+    Component.onCompleted: animatePanel()
+    function animatePanel() {
+        fold.stop()
+        fold.to = showing ? 1 : 0
+        fold.duration = showing ? 430 : 280
+        fold.start()
+    }
+    NumberAnimation {
+        id: fold
+        target: root
+        property: "unfold"
+        easing.type: Easing.InOutCubic
+        onFinished: if (!GlobalStates.sidebarLeftOpen) root.advanced = false
     }
     CompositorGlobalShortcut {
         name: "sidebarLeftToggleDetach"
@@ -34,7 +46,7 @@ Scope {
         function toggle(): void { GlobalStates.sidebarLeftOpen = !GlobalStates.sidebarLeftOpen }
     }
     Loader {
-        active: GlobalStates.sidebarLeftOpen && !GlobalStates.screenLocked
+        active: !GlobalStates.screenLocked && (root.showing || root.unfold > 0)
         sourceComponent: PanelWindow {
             id: win
             screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
@@ -54,9 +66,18 @@ Scope {
             }
             Rectangle {
                 id: card
+                enabled: root.showing
+                opacity: Math.min(1,root.unfold*4)
+                // Expand from a narrow capsule at the grip, then unfurl downward.
+                transform: Scale {
+                    origin.x: card.width/2
+                    origin.y: 14
+                    xScale: .13 + .87*Math.sin(Math.min(1,root.unfold*1.55)*Math.PI/2)
+                    yScale: .035 + .965*Math.pow(root.unfold,1.65)
+                }
                 readonly property var prefs: Config.options.sidebar
                 width: Math.min(win.width-16, root.advanced ? 838 : 550)
-                height: Math.min(win.height-16, root.advanced ? 656 : 510)
+                height: Math.min(win.height-16, root.advanced ? 656 : 562)
                 readonly property real spanX: Math.max(0, win.width-width-16)
                 readonly property real spanY: Math.max(0, win.height-height-16)
                 property real dragX: 0
@@ -150,7 +171,7 @@ Scope {
                 }
                 MusicDeck {
                     anchors.centerIn: parent
-                    width: 506; height: 466
+                    width: 506; height: 518
                     scale: Math.min(1, (card.width-24)/width, (card.height-24)/height)
                     visible: !root.advanced
                     eq: parent.eqController

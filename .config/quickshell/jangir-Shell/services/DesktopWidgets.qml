@@ -8,6 +8,25 @@ import qs.modules.common
 Singleton {
     id: root
 
+    readonly property var layouts: ({
+        calendar: ["Original", "Flip", "Timeline"],
+        media: ["Original", "Prism CD", "Retro CD", "Cassette", "Cinema"],
+        resources: ["Original", "Orbit", "Wave"],
+        gpu: ["Original", "Wave", "Orbit"],
+        userCard: ["Original", "Cover", "Console"]
+    })
+    function layoutFor(key) {
+        if (!layouts[key]) return "Original"
+        const value = Config.options.background.widgets[key+"Layout"]
+        return layouts[key].includes(value) ? value : "Original"
+    }
+    function layoutControl(key) {
+        return {
+            type: "select", get: () => root.layoutFor(key),
+            set: value => { Config.options.background.widgets[key+"Layout"] = value },
+            options: layouts[key].map(name => ({displayName:name === "Original" ? "Default" : name, value:name}))
+        }
+    }
     readonly property bool matching: Config.options.background.widgets.matchWallpaperColors
     readonly property bool sampleNeeded: matching || Config.options.island.panelWallpaperColors || GlobalStates.settingsOpen
     readonly property string wallpaper: Config.options.background.wallpaperPath
@@ -73,6 +92,7 @@ Singleton {
         { key: "notes",       icon: "note_stack_add",    name: Translation.tr("Notes") },
         { key: "timers",      icon: "timer",             name: Translation.tr("Timers") },
         { key: "images",      icon: "photo_library",     name: Translation.tr("Image Converter") },
+        { key: "customText",  icon: "text_fields",       name: Translation.tr("Custom Text") },
         { key: "customImage", icon: "image",             name: Translation.tr("Custom Image") },
         { key: "imageCard",   icon: "photo_size_select_large", name: Translation.tr("Image Card") },
         { key: "sticker",     icon: "sticker",           name: Translation.tr("Sticker") }
@@ -86,11 +106,16 @@ Singleton {
 
     function usesAurora(key) {
         const w = Config.options.background.widgets;
+        if (key === "visualizer") return w.visualizer.colorSource === "aurora";
         return key === "clock" ? w.clock.style === "aurora" : w.auroraWidgets.includes(key);
     }
 
     function toggleAurora(key) {
         const w = Config.options.background.widgets;
+        if (key === "visualizer") {
+            w.visualizer.colorSource = usesAurora(key) ? "theme" : "aurora";
+            return;
+        }
         if (key === "clock") {
             if (usesAurora(key)) w.clock.style = w.previousClockStyle;
             else {

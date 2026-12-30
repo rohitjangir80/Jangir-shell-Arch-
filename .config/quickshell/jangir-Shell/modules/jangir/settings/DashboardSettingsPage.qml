@@ -14,7 +14,7 @@ Item {
     readonly property string query: pager.searchQuery ?? ""
 
     readonly property real rowHeight: 140
-    readonly property real headerHeight: 36
+    readonly property real headerHeight: 46
     readonly property real gap: 12
 
     DashboardSettingsCatalog {
@@ -106,6 +106,8 @@ Item {
         if (e.when === "dockmagnify" && !Config.options.dock.magnify) return false;
         if (e.when === "dockhug" && Config.options.dock.style !== "hug") return false;
         if (e.when === "dockfloat" && Config.options.dock.style !== "float") return false;
+        if (e.when === "stardust" && DesktopWidgets.visualizerStyle !== "stardust") return false;
+        if (e.when === "vesper" && Config.options.background.widgets.clock.style !== "vesper") return false;
         if (e.when === "clockorbit") {
             const clock = Config.options.background.widgets.clock;
             if (!["orbit","aurora"].includes(clock.styleLocked) && (clock.showOnlyWhenLocked || !["orbit","aurora"].includes(clock.style))) return false;
@@ -448,11 +450,11 @@ Item {
                         readonly property bool selected: root.activeSection === modelData.index
                         implicitHeight: 34
                         implicitWidth: chipRow.implicitWidth + 28
-                        buttonRadius: 8
+                        buttonRadius: Math.min(17,root.pager.skin.radius)
                         toggled: selected
                         border: !selected
                         colBackground: "transparent"
-                        colBackgroundToggled: Appearance.colors.colSecondaryContainer
+                        colBackgroundToggled: Qt.alpha(root.pager.accent,0.19)
                         colBackgroundToggledHover: Appearance.colors.colSecondaryContainerHover
                         colRippleToggled: Appearance.colors.colSecondaryContainerActive
                         onClicked: root.scrollToSection(chip.modelData.index)
@@ -581,29 +583,23 @@ Item {
                                 spacing: 10
 
                                 Rectangle {
-                                    radius: height / 2
-                                    color: Appearance.colors.colPrimaryContainer
-                                    implicitHeight: 32
-                                    implicitWidth: headerChip.implicitWidth + 22
-
-                                    RowLayout {
-                                        id: headerChip
+                                    implicitWidth: 36; implicitHeight: 36
+                                    radius: Math.min(18,root.pager.skin.radius)
+                                    color: Qt.alpha(root.pager.accent,0.14)
+                                    MaterialSymbol {
                                         anchors.centerIn: parent
-                                        spacing: 8
-
-                                        MaterialSymbol {
-                                            text: slot.modelData.icon
-                                            iconSize: 18
-                                            fill: 1
-                                            color: Appearance.colors.colOnPrimaryContainer
-                                        }
-                                        StyledText {
-                                            text: slot.modelData.title
-                                            font.pixelSize: Appearance.font.pixelSize.normal
-                                            font.weight: Font.DemiBold
-                                            color: Appearance.colors.colOnPrimaryContainer
-                                        }
+                                        text: slot.modelData.icon
+                                        iconSize: 21; fill: 1
+                                        color: root.pager.accent
                                     }
+                                }
+                                StyledText {
+                                    text: slot.modelData.title
+                                    Layout.maximumWidth: root.width * 0.6
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 20
+                                    font.weight: Font.DemiBold
+                                    color: root.pager.ink
                                 }
 
                                 StyledText {
@@ -618,7 +614,7 @@ Item {
                                     radius: 1
                                     gradient: Gradient {
                                         orientation: Gradient.Horizontal
-                                        GradientStop { position: 0; color: Appearance.colors.colPrimary }
+                                        GradientStop { position: 0; color: root.pager.accent }
                                         GradientStop { position: 0.35; color: Appearance.colors.colOutlineVariant }
                                         GradientStop { position: 1; color: "transparent" }
                                     }
@@ -768,6 +764,7 @@ Item {
                         Component {
                             id: motionComponent
                             DashboardMotionCard {
+                                desktop: slot.modelData.key === "hyprland:motion"
                                 anchors.fill: parent
                                 pager: root.pager
                                 staggerMs: root.staggerMs

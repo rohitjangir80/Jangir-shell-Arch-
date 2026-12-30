@@ -1,5 +1,6 @@
 import QtQuick
 import qs
+import qs.services
 
 /*
  * Turns the raw cava levels into what the shader styles draw: smoothed levels
@@ -77,9 +78,17 @@ Item {
         }
     }
 
-    FrameAnimation {
+    Timer {
         id: ticker
+        interval: Battery.isPluggedIn ? 16 : 33
+        repeat: true
+        property real previous: 0
+        onRunningChanged: previous = Date.now()
         running: false
-        onTriggered: root.step(Math.min(frameTime, 0.1))
+        onTriggered: {
+            const now = Date.now()
+            root.step(Math.max(0, Math.min((now - previous) / 1000, 0.1)))
+            previous = now
+        }
     }
 }

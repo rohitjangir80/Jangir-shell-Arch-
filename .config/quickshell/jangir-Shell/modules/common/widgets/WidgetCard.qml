@@ -9,6 +9,9 @@ Rectangle {
     property color tint: Appearance.colors.colLayer1
     property real tintOpacity: 0.55
     property bool glass: true
+    readonly property real surfaceOpacity: 1 - Math.max(0, Math.min(100, Config.options.background.widgets.widgetTransparency)) / 100
+    readonly property bool lens: glass && strength > 0 && Config.options.background.widgets.glass.enable
+    readonly property bool backdrop: blurred && Config.options.background.widgets.blurRadius > 0 && !!widget?.wallpaperItem
     readonly property real strength: widget?.glassLevel ?? 0.2
     Rectangle {
         z: 4
@@ -27,7 +30,7 @@ Rectangle {
     readonly property bool aurora: widget?.auroraStyle ?? false
     property color auroraAccent: "#76c9ff"
     radius: aurora ? 24 : (Appearance.rounding?.verylarge ?? 30)
-    color: Qt.alpha(Appearance.colors.colPrimaryContainer, 1 - strength)
+    color: backdrop || lens ? "transparent" : Qt.alpha(Appearance.colors.colPrimaryContainer, surfaceOpacity)
 
     StyledRectangularShadow {
         target: root
@@ -35,32 +38,43 @@ Rectangle {
         visible: root.shadowed
     }
 
-    FrostedGlass {
+    Loader {
         anchors.fill: parent
-        blurSource: root.widget.wallpaperItem
-        cardRadius: root.radius
-        tint: Appearance.colors.colPrimaryContainer
-        trackX: root.widget.x + root.x
-        trackY: root.widget.y + root.y
-        opacity: Math.min(1, root.strength * 5)
-        visible: root.strength > 0 && root.glass && Config.options.background.widgets.glass.enable
+        active: root.backdrop
+        sourceComponent: FastBlurred {
+            blurSource: root.widget.wallpaperItem
+            cardRadius: root.radius
+            tintOpacity: 0
+            trackX: root.widget.x + root.x
+            trackY: root.widget.y + root.y
+        }
     }
 
-    FastBlurred {
+    Loader {
         anchors.fill: parent
-        anchors.margins: root.blurred ? -1 : 0
-        blurSource: root.widget.wallpaperItem
-        cardRadius: root.radius + (root.blurred ? 1 : 0)
-        tint: root.aurora ? Appearance.colors.colLayer0 : root.tint
-        tintOpacity: (root.aurora ? 0.69 : root.tintOpacity) * (1 - root.strength) / 0.8
-        trackX: root.widget.x + root.x
-        trackY: root.widget.y + root.y
-        visible: root.strength > 0 && root.blurred && !(root.glass && Config.options.background.widgets.glass.enable)
+        active: root.lens && !!root.widget.wallpaperItem
+        opacity: root.strength
+        sourceComponent: FrostedGlass {
+            blurSource: root.widget.wallpaperItem
+            cardRadius: root.radius
+            haze: root.backdrop ? Config.options.background.widgets.blurRadius : 0
+            trackX: root.widget.x + root.x
+            trackY: root.widget.y + root.y
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        radius: root.radius
+        visible: root.backdrop || root.lens
+        color: root.aurora ? Appearance.colors.colLayer0 : root.tint
+        opacity: root.surfaceOpacity * Math.min(1,root.tintOpacity / 0.55)
     }
 
     Rectangle {
         anchors.fill: parent
         visible: root.aurora || root.paletteTints !== null
+        opacity: root.surfaceOpacity
         radius: root.radius
         border.color: Qt.alpha(Appearance.colors.colOnLayer0, 0.22)
         gradient: Gradient {

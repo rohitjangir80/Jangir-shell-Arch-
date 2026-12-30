@@ -37,9 +37,17 @@ MouseArea {
     readonly property color ink: "#f4f6ff"
     readonly property color accent: GlobalStates.screenUnlockFailed ? "#ff9995" : twilight.accent
 
-    // Force focus on entry
+    // Reclaim field focus once the compositor returns keyboard focus to this surface.
+    Connections {
+        target: root.Window.window
+        function onActiveChanged() {
+            if (root.Window.window?.active && GlobalStates.screenLocked)
+                Qt.callLater(root.forceFieldFocus)
+        }
+    }
+
     function forceFieldFocus() {
-        passwordBox.forceActiveFocus();
+        if (GlobalStates.screenLocked && passwordBox.enabled) passwordBox.forceActiveFocus();
     }
     Connections {
         target: context
@@ -291,6 +299,8 @@ MouseArea {
 
         ToolbarTextField {
             id: passwordBox
+            focus: true
+            onEnabledChanged: if (enabled && GlobalStates.screenLocked) Qt.callLater(root.forceFieldFocus)
             implicitWidth: Math.max(150, Math.min(282, root.width * 0.32))
             colBackground: "transparent"
             placeholderTextColor: GlobalStates.screenUnlockFailed ? root.accent : root.ink

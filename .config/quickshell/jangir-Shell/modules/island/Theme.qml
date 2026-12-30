@@ -5,6 +5,10 @@ import qs.services
 
 QtObject {
     readonly property var preset: ({
+        orchid: { a:"#deb1ff", b:"#ff91bc", c:"#a9bcff", radius:32, badge:22, wash:0.23 },
+        dune: { a:"#ffd493", b:"#ef9984", c:"#c6e8ac", radius:14, badge:10, wash:0.14 },
+        polar: { a:"#a8efff", b:"#88aaff", c:"#e1e9ff", radius:5, badge:5, wash:0.21 },
+        jade: { a:"#a6f4be", b:"#64dccd", c:"#e5f895", radius:23, badge:14, wash:0.12 },
         lagoon: { a: "#65e5cf", b: "#89b6ff", c: "#a7eaff", radius: 19, badge: 13, wash: 0.19 },
         rose: { a: "#ffacc7", b: "#ffc696", c: "#cbb4ff", radius: 28, badge: 24, wash: 0.16 },
         graphite: { a: "#e3e7ed", b: "#b7c1d1", c: "#f5f7fa", radius: 10, badge: 8, wash: 0.07 }
@@ -26,6 +30,10 @@ QtObject {
     }
     readonly property string style: Config.options.island.style
     readonly property var finish: ({
+        orchid: { layout:"orbital", start:"#d19bff", end:"#ff8ebc", radius:22 },
+        dune: { layout:"minimal_rail", start:"#ffd993", end:"#f0927f", radius:9 },
+        polar: { layout:"prism_blade", start:"#a9ecff", end:"#989fff", radius:5 },
+        jade: { layout:"prism_blade", start:"#baf690", end:"#4ee7c1", radius:23 },
         aurora_glass: { layout: "minimal_rail", start: "#55dfcc", end: "#b596ff", radius: 22 },
         ember: { layout: "orbital", start: "#ffb268", end: "#ff728a", radius: 15 },
         glacier: { layout: "prism_blade", start: "#72baff", end: "#9ce6ff", radius: 10 }

@@ -528,6 +528,29 @@ ContentPage {
                     model: SettingsQuickControls.controls["desktop:Clock style"].options
                 }
                 ConfigComboBox {
+                    visible: Config.options.background.widgets.clock.style === "vesper"
+                    text: Translation.tr("Vesper color")
+                    buttonIcon: "palette"
+                    currentValue: Config.options.background.widgets.clock.vesperAuto ? "" : Config.options.background.widgets.clock.vesperColor
+                    model: ["","#ffffff","#171627","#89e9de","#ffb4ce","#fdce80","#b6adff"].map(v => ({displayName:v || "Auto",value:v}))
+                    onSelected: v => {
+                        const clock = Config.options.background.widgets.clock
+                        if (v) clock.vesperColor = v
+                        clock.vesperAuto = !v
+                    }
+                }
+                ConfigSlider {
+                    text: Translation.tr("Clock size (%)")
+                    buttonIcon: "resize"
+                    from: 50
+                    to: 200
+                    stepSize: 1
+                    usePercentTooltip: false
+                    stopIndicatorValues: [100]
+                    value: Config.options.background.widgets.clock.sizePercent
+                    onMoved: Config.options.background.widgets.clock.sizePercent = Math.round(value)
+                }
+                ConfigComboBox {
                     text: Translation.tr("Clock style (locked)")
                     buttonIcon: "shield_watch"
                     currentValue: Config.options.background.widgets.clock.styleLocked
@@ -769,6 +792,16 @@ ContentPage {
                     }
                 }
                 ConfigSlider {
+                    visible: DesktopWidgets.visualizerStyle === "stardust"
+                    text: Translation.tr("Star fade variation (%)")
+                    buttonIcon: "auto_awesome"
+                    value: settingsVisualizer.entry.starFadeVariation
+                    from: 0
+                    to: 100
+                    stopIndicatorValues: [75]
+                    onMoved: settingsVisualizer.entry.starFadeVariation = Math.round(value)
+                }
+                ConfigSlider {
                     visible: ["fireflies", "sparks", "bokeh", "stardust"].includes(DesktopWidgets.visualizerStyle)
                     text: Translation.tr("Particle fade height (%)")
                     buttonIcon: "blur_on"
@@ -962,7 +995,7 @@ ContentPage {
             icon: "widgets"
             shape: MaterialShape.Shape.Pill
             title: Translation.tr("Widgets")
-            hint: Translation.tr("Widgets with a star are shown in the desktop menu")
+            hint: Translation.tr("Use the grid button to position a widget")
             hintIcon: "info"
 
             ContentSubsection {
@@ -1121,29 +1154,19 @@ ContentPage {
                                 color: Appearance.colors.colSubtext
                             }
                         }
-                        RippleButton {
+                        WidgetPositionButton {
                             anchors.right: parent.right
                             anchors.bottom: parent.bottom
                             anchors.margins: 8
-                            implicitWidth: 30
-                            implicitHeight: 30
-                            buttonRadius: 15
-                            colBackground: "transparent"
-                            downAction: () => DesktopWidgets.toggleStar(modelData.key)
-                            contentItem: MaterialSymbol {
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                text: "star"
-                                fill: DesktopWidgets.isStarred(modelData.key) ? 1 : 0
-                                iconSize: Appearance.font.pixelSize.larger
-                                color: DesktopWidgets.isStarred(modelData.key) ? Appearance.colors.colTertiary : Appearance.colors.colSubtext
-                            }
-                            StyledToolTip {
-                                text: DesktopWidgets.isStarred(modelData.key) ? Translation.tr("Shown in the desktop menu") : Translation.tr("Hidden from the desktop menu")
-                            }
+                            widgetKey: modelData.key
+                            widgetName: modelData.name
                         }
                     }
                 }
+            }
+            ContentSubsection {
+                title: Translation.tr("Widget appearance")
+                WidgetGlassControl {}
             }
             ContentSubsection {
                 title: Translation.tr("Aurora widget styles")
@@ -1166,30 +1189,14 @@ ContentPage {
                 }
             }
             ContentSubsection {
-                title: Translation.tr("Also in the desktop menu")
-                Layout.bottomMargin: 10
-
-                GroupedList {
-                    ConfigSwitch {
+                title: Translation.tr("Widget placement")
+                Repeater {
+                    model: DesktopWidgets.catalog
+                    delegate: RowLayout {
+                        required property var modelData
                         Layout.fillWidth: true
-                        buttonIcon: "schedule"
-                        text: Translation.tr("Clock")
-                        checked: DesktopWidgets.isStarred("clock")
-                        onCheckedChanged: DesktopWidgets.setStarred("clock", checked)
-                    }
-                    ConfigSwitch {
-                        Layout.fillWidth: true
-                        buttonIcon: "graphic_eq"
-                        text: Translation.tr("Visualizer")
-                        checked: DesktopWidgets.isStarred("visualizer")
-                        onCheckedChanged: DesktopWidgets.setStarred("visualizer", checked)
-                    }
-                    ConfigSwitch {
-                        Layout.fillWidth: true
-                        buttonIcon: "image"
-                        text: Translation.tr("Custom Image")
-                        checked: DesktopWidgets.isStarred("customImage")
-                        onCheckedChanged: DesktopWidgets.setStarred("customImage", checked)
+                        StyledText { text: modelData.name; Layout.fillWidth: true }
+                        WidgetPositionButton { widgetKey: modelData.key; widgetName: modelData.name }
                     }
                 }
             }

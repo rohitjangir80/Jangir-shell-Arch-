@@ -36,6 +36,11 @@ RippleButton {
     property string materialSymbol: entry.iconType === LauncherSearchResult.IconType.Material ? entry?.iconName ?? "" : ""
     property string cliphistRawString: entry?.rawValue ?? ""
     readonly property bool isClip: entry?.clipboard ?? false
+    property int historyIndex: 0
+    property string historyStyle: "classic"
+    readonly property bool compactClip: isClip && historyStyle === "compact"
+    readonly property bool journalClip: isClip && historyStyle === "journal"
+    readonly property bool cardClip: isClip && historyStyle === "cards"
     readonly property string clipKind: {
         if (!isClip) return ""
         if (Cliphist.entryIsImage(cliphistRawString)) return "Image"
@@ -56,18 +61,18 @@ RippleButton {
     property bool blurImage: entry?.blurImage ?? false
     
     visible: root.entryShown
-    property int horizontalMargin: 10
+    property int horizontalMargin: cardClip ? 0 : 10
     property int buttonHorizontalPadding: 10
-    property int buttonVerticalPadding: isClip ? 10 : 6
+    property int buttonVerticalPadding: compactClip ? 4 : cardClip ? 15 : isClip ? 10 : 6
     property bool keyboardDown: false
     readonly property bool selected: (root.hovered || root.focus)
 
     implicitHeight: rowLayout.implicitHeight + root.buttonVerticalPadding * 2
     implicitWidth: rowLayout.implicitWidth + root.buttonHorizontalPadding * 2
-    buttonRadius: Appearance.rounding.normal
+    buttonRadius: compactClip ? 9 : cardClip ? 22 : Appearance.rounding.normal
     colBackground: (root.down || root.keyboardDown) ? Appearance.colors.colPrimaryContainerActive : 
         (selected ? Appearance.colors.colPrimaryContainer : 
-        ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, isClip ? 0.76 : 1))
+        cardClip ? Qt.alpha(clipAccent,0.14) : ColorUtils.transparentize(Appearance.colors.colPrimaryContainer, isClip ? 0.76 : 1))
     colBackgroundHover: Appearance.colors.colPrimaryContainer
     colRipple: Appearance.colors.colPrimaryContainerActive
     property color colForeground: selected ? Appearance.colors.colOnPrimaryContainer : Appearance.m3colors.m3onSurface
@@ -154,20 +159,28 @@ RippleButton {
         anchors.leftMargin: root.horizontalMargin + root.buttonHorizontalPadding
         anchors.rightMargin: root.horizontalMargin + root.buttonHorizontalPadding
 
+        StyledText {
+            visible: root.journalClip
+            Layout.preferredWidth: 25
+            text: String(root.historyIndex+1).padStart(2,"0")
+            font.pixelSize: 13
+            font.weight: Font.Bold
+            color: root.clipAccent
+        }
         Rectangle {
             visible: root.isClip
-            implicitWidth: 38
-            implicitHeight: 38
-            radius: 12
+            implicitWidth: root.compactClip ? 26 : root.cardClip ? 32 : 38
+            implicitHeight: implicitWidth
+            radius: root.journalClip ? width/2 : 12
             color: ColorUtils.transparentize(root.clipAccent, 0.77)
             border.color: ColorUtils.transparentize(root.clipAccent, 0.52)
             MaterialSymbol {
                 anchors.centerIn: parent
+                iconSize: root.compactClip ? 16 : 22
                 text: root.clipKind === "Image" ? "image" : root.clipKind === "Link" ? "link"
                     : root.clipKind === "File path" ? "folder" : root.clipKind === "Color" ? "palette" : "notes"
                 color: root.colForeground
                 visible: root.clipKind !== "Color"
-                iconSize: 21
             }
             Rectangle {
                 anchors.centerIn: parent
@@ -238,7 +251,7 @@ RippleButton {
                 elide: Text.ElideRight
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: root.selected ? Appearance.colors.colOnPrimaryContainer : Appearance.colors.colSubtext
-                visible: root.itemType && root.itemType != Translation.tr("App")
+                visible: !root.compactClip && root.itemType && root.itemType != Translation.tr("App")
                 text: root.isClip ? root.clipKind + (root.entry?.pinned ? "  ·  Pinned" : "") : root.itemType
                 font.weight: root.isClip ? Font.DemiBold : Font.Normal
             }
@@ -277,6 +290,8 @@ RippleButton {
                 StyledText { // Item name/content
                     Layout.fillWidth: true
                     id: nameText
+                    maximumLineCount: root.cardClip ? 3 : 1
+                    wrapMode: root.cardClip ? Text.Wrap : Text.NoWrap
                     textFormat: Text.StyledText // RichText also works, but StyledText ensures elide work
                     font.pixelSize: Appearance.font.pixelSize.small
                     font.family: Appearance.font.family[root.fontType]
@@ -295,12 +310,12 @@ RippleButton {
                 text: root.itemTags
             }
             Loader { // Clipboard image preview
-                active: !Config.options.search.clipboardPreviewPopup && root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)
+                active: !root.compactClip && !Config.options.search.clipboardPreviewPopup && root.cliphistRawString && Cliphist.entryIsImage(root.cliphistRawString)
                 sourceComponent: CliphistImage {
                     Layout.fillWidth: true
                     entry: root.cliphistRawString
                     maxWidth: contentColumn.width
-                    maxHeight: 140
+                    maxHeight: root.cardClip ? 72 : 140
                     blur: root.blurImage
                 }
             }

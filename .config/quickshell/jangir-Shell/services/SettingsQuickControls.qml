@@ -115,6 +115,7 @@ Singleton {
             { displayName: Translation.tr("Bottom center"), icon: "grid_view", value: "anchor7" },
             { displayName: Translation.tr("Bottom right"), icon: "grid_view", value: "anchor8" }
         ]),
+        "desktop:Clock size": root.optionSlider("background.widgets.clock.sizePercent", 50, 200, [100], false),
         "desktop:Clock style": root.optionSelect("background.widgets.clock.style", [
             { displayName: Translation.tr("Vesper"), icon: "calendar_today", value: "vesper" },
             { displayName: Translation.tr("Sage"), icon: "schedule", value: "sage" },
@@ -181,6 +182,34 @@ Singleton {
         "interface:Vertical offset": root.optionSpin("sidebar.cornerOpen.clicklessCornerVerticalOffset", 0, 20, 1),
         "interface:Region width": root.optionSpin("sidebar.cornerOpen.cornerRegionWidth", 1, 300, 1),
         "interface:Region height": root.optionSpin("sidebar.cornerOpen.cornerRegionHeight", 1, 300, 1),
+        "interface:launcherStyle": root.optionSelect("search.launcherStyle", [
+                { displayName: Translation.tr("List"), icon: "view_list", value: "list" },
+                { displayName: Translation.tr("Grid"), icon: "grid_view", value: "grid" },
+                { displayName: Translation.tr("Spotlight"), icon: "auto_awesome", value: "spotlight" },
+                { displayName: Translation.tr("Compact"), icon: "density_small", value: "compact" }
+        ]),
+        "interface:launcherMotion": root.optionSelect("search.launcherMotion", [
+                { displayName: Translation.tr("Bloom"), icon: "local_florist", value: "bloom" },
+                { displayName: Translation.tr("Fold"), icon: "unfold_more", value: "fold" },
+                { displayName: Translation.tr("Glide"), icon: "swipe", value: "glide" },
+                { displayName: Translation.tr("Lift"), icon: "arrow_upward", value: "lift" },
+                { displayName: Translation.tr("Fade"), icon: "gradient", value: "fade" },
+                { displayName: Translation.tr("Instant"), icon: "flash_on", value: "instant" }
+        ]),
+        "interface:clipboardStyle": root.optionSelect("search.clipboardStyle", [
+                { displayName: Translation.tr("Classic"), icon: "view_list", value: "classic" },
+                { displayName: Translation.tr("Journal"), icon: "menu_book", value: "journal" },
+                { displayName: Translation.tr("Compact"), icon: "density_small", value: "compact" },
+                { displayName: Translation.tr("Cards"), icon: "style", value: "cards" }
+        ]),
+        "interface:clipboardMotion": root.optionSelect("search.clipboardMotion", [
+                { displayName: Translation.tr("Bloom"), icon: "local_florist", value: "bloom" },
+                { displayName: Translation.tr("Fold"), icon: "unfold_more", value: "fold" },
+                { displayName: Translation.tr("Glide"), icon: "swipe", value: "glide" },
+                { displayName: Translation.tr("Lift"), icon: "arrow_upward", value: "lift" },
+                { displayName: Translation.tr("Fade"), icon: "gradient", value: "fade" },
+                { displayName: Translation.tr("Instant"), icon: "flash_on", value: "instant" }
+        ]),
         "interface:Overview/Enable": root.optionSwitch("overview.enable"),
         "interface:Center icons": root.optionSwitch("overview.centerIcons"),
         "interface:Scale (%)": root.optionScaledSpin("overview.scale", 1, 100, 1, 100),
@@ -471,18 +500,18 @@ Singleton {
         ),
         "hyprland:Presets": root.select(
             () => root.hypr.animations.animation,
-            value => {
-                root.hypr.animations.animation = value;
-                Quickshell.execDetached(["python3", HyprlandConfig.configuratorScriptPath, "--anim-preset", value]);
-            },
+            value => HyprlandConfig.setAnimPreset(value),
             [
-                { displayName: Translation.tr("Elastic"),   icon: "move_selection_right", value: "fast"   },
-                { displayName: Translation.tr("Normal"),    icon: "animation",            value: "normal" },
-                { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows",    value: "niri"   },
-                { displayName: Translation.tr("Glide"),     icon: "air",                  value: "glide"  },
-                { displayName: Translation.tr("Bloom"),     icon: "local_florist",        value: "bloom"  },
-                { displayName: Translation.tr("Drift"),     icon: "swap_vert",            value: "drift"  },
-                { displayName: Translation.tr("Mist"),      icon: "foggy",                value: "mist"   }
+                { displayName: Translation.tr("Bloom"), icon: "local_florist", value: "bloom" },
+                { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows", value: "niri" },
+                { displayName: Translation.tr("Niri Soft"), icon: "waves", value: "niri_soft" },
+                { displayName: Translation.tr("Niri Snap"), icon: "swap_vert", value: "niri_snap" },
+                { displayName: Translation.tr("Aurora"), icon: "landscape", value: "aurora" },
+                { displayName: Translation.tr("Silk"), icon: "air", value: "silk" },
+                { displayName: Translation.tr("Mochi"), icon: "bubble_chart", value: "mochi" },
+                { displayName: Translation.tr("Eclipse"), icon: "dark_mode", value: "eclipse" },
+                { displayName: Translation.tr("Cascade"), icon: "waterfall_chart", value: "cascade" },
+                { displayName: Translation.tr("Flash"), icon: "bolt", value: "flash" }
             ]
         )
     })

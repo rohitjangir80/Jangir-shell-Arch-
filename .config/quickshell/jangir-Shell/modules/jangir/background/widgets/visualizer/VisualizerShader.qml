@@ -9,6 +9,7 @@ ShaderEffect {
 
     required property string style
     required property VisualizerEngine engine
+    property real starFadeVariation: 0.75
     property real particleFade: 0.30
     property color color1
     property color color2

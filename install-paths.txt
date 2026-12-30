@@ -35,3 +35,7 @@
 .config/quickshell/battery-work
 .local/bin/battery-panel
 .local/bin/whatsapp-web
+.config/quickshell/warp-panel
+.local/bin/toggle-qalculate
+.local/share/fonts/VesperCut.ttf
+.local/share/themes/JangirDusk

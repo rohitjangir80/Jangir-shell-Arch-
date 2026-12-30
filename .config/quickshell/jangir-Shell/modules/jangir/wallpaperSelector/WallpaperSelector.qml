@@ -47,24 +47,26 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "quickshell:wallpaperSelector"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
             color: "transparent"
 
-            anchors.top: true
-            margins {
-                top: Config?.options.bar.vertical ? Appearance.sizes.hyprlandGapsOut : Appearance.sizes.barHeight + Appearance.sizes.hyprlandGapsOut
-            }
+            property bool browsing: false
+            anchors.top: browsing
+            margins.top: browsing ? Appearance.sizes.barHeight + Appearance.sizes.hyprlandGapsOut : 0
+            implicitHeight: browsing ? Appearance.sizes.wallpaperSelectorHeight : screen.height
+            implicitWidth: browsing ? Appearance.sizes.wallpaperSelectorWidth : screen.width
 
-            mask: Region {
-                item: content
-            }
+            WallpaperCarousel {
+                anchors.fill: parent
+                visible: !panelWindow.browsing && GlobalStates.wallpaperSelectorOpen
+                onBrowse: {
+                    panelWindow.browsing = true
 
-            implicitHeight: Appearance.sizes.wallpaperSelectorHeight
-            implicitWidth: Appearance.sizes.wallpaperSelectorWidth
+                }
+            }
 
             Component.onCompleted: {
                 GlobalFocusGrab.addDismissable(panelWindow);
-                content.slideIn();
             }
             Component.onDestruction: {
                 GlobalFocusGrab.removeDismissable(panelWindow);
@@ -76,44 +78,12 @@ Scope {
                 }
             }
 
-            WallpaperSelectorContent {
-                id: content
-                width: parent.width
-                height: parent.height
-                x: 0
-                y: 0
-
-                function slideIn() {
-                    content.y = -content.height;
-                    if (WM.compositor === "niri") {
-                        Qt.callLater(() => { Qt.callLater(() => { content.y = 0; }); });
-                    } else {
-                        Qt.callLater(() => { content.y = 0; });
-                    }
-                }
-
-                Connections {
-                    target: GlobalStates
-                    function onWallpaperSelectorOpenChanged() {
-                        if (!GlobalStates.wallpaperSelectorOpen) {
-                            content.y = -content.height;
-                        }
-                    }
-                }
-
-                Behavior on y {
-                    NumberAnimation {
-                        duration: WM.compositor === "niri"
-                            ? Appearance.animation.sidebarSlideEnter.duration
-                            : Appearance.animation.sidebarSlideExit.duration
-                        easing.type: GlobalStates.wallpaperSelectorOpen
-                            ? Appearance.animation.sidebarSlideEnter.type
-                            : Appearance.animation.sidebarSlideExit.type
-                        easing.bezierCurve: GlobalStates.wallpaperSelectorOpen
-                            ? Appearance.animation.sidebarSlideEnter.bezierCurve
-                            : Appearance.animation.sidebarSlideExit.bezierCurve
-                    }
-                }
+            Loader {
+                anchors.fill: parent
+                active: panelWindow.browsing
+                focus: active
+                sourceComponent: WallpaperSelectorContent {}
+                onLoaded: item.forceActiveFocus()
             }
         }
     }

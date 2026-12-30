@@ -13,6 +13,15 @@ Item {
     readonly property color ink: "#fff2f8"
     readonly property color muted: "#ceb9c8"
     signal advanced()
+    readonly property bool spinning: visible && !!player?.isPlaying
+    onVisibleChanged: if (visible) sweep.restart()
+    Connections {
+        target: deck.eq
+        function onPresetNameChanged() {
+            if (deck.visible && deck.eq.presetName !== "Custom") sweep.restart()
+        }
+        function onSpaceChanged() { if (deck.visible) sweep.restart() }
+    }
     function stamp(n) {
         const t = Math.max(0, Math.floor(n || 0))
         return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0")
@@ -35,6 +44,8 @@ Item {
         height: 32
         radius: 8
         color: chosen ? deck.pink : mouse.containsMouse ? "#39ffc5e3" : caption ? "#18ffffff" : "transparent"
+        scale: mouse.pressed ? 0.92 : mouse.containsMouse ? 1.045 : 1
+        Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutBack } }
         Behavior on color { ColorAnimation { duration: 120 } }
         MaterialSymbol {
             anchors.centerIn: parent
@@ -67,6 +78,38 @@ Item {
         anchors.horizontalCenter: disc.horizontalCenter
         color: "#19ffafd9"
         border.color: "#37ffb9df"
+    }
+    // Two opposing trails orbit the record independently of the sleeve.
+    Item {
+        anchors.centerIn: disc
+        width: 170; height: width
+        opacity: deck.spinning ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 380 } }
+        RotationAnimator on rotation {
+            from: 0; to: 360; duration: 6800
+            loops: Animation.Infinite
+            running: deck.spinning
+        }
+        Repeater {
+            model: 40
+            delegate: Rectangle {
+                required property int index
+                readonly property real t: (index % 20)/20
+                readonly property real angle: (index < 20 ? 0 : Math.PI) - t*1.18
+                x: 85 + 81*Math.cos(angle) - width/2
+                y: 85 + 81*Math.sin(angle) - height/2
+                width: index % 20 === 0 ? 6 : 3.8-2.5*t
+                height: width; radius: width/2
+                color: index < 20 ? "#89fff3" : "#ffb1d9"
+                opacity: 1-t
+                Rectangle {
+                    visible: parent.index % 20 === 0
+                    anchors.centerIn: parent
+                    width: 14; height: 14; radius: 7
+                    color: parent.color; opacity: 0.22
+                }
+            }
+        }
     }
     ClippingRectangle {
         id: disc
@@ -132,6 +175,7 @@ Item {
     }
     Rectangle { y: 178; width: parent.width; height: 1; color: "#24ffffff" }
     LabelLine { y: 200; text: "Equalizer"; font.pixelSize: 16; font.bold: true }
+    LabelLine { x: 115; y: 204; text: "AUTO TRIM"; font.pixelSize: 10; color: "#92e2db" }
     Row {
         y: 194; anchors.right: parent.right; spacing: 8
         LabelLine { y: 8; width: Math.min(implicitWidth, 110); text: deck.eq.presetName; color: deck.pink }
@@ -142,6 +186,82 @@ Item {
         id: graph
         y: 240; width: parent.width; height: 148
         readonly property real step: width / 10
+        // Ten linked satellites orbit the actual fader positions.
+        Canvas {
+            id: constellation
+            width: graph.width
+            height: 116
+            property real phase: 0
+            Timer {
+                interval: 33
+                repeat: true
+                running: deck.visible
+                onTriggered: {
+                    constellation.phase = (constellation.phase + 0.016) % (Math.PI*2)
+                    constellation.requestPaint()
+                }
+            }
+            onPaint: {
+                const c = getContext("2d")
+                c.clearRect(0,0,width,height)
+                let lastX = 0, lastY = 0
+                for (let i=0; i<10; ++i) {
+                    const node = nodes.itemAt(i)
+                    if (!node) continue
+                    const cx = (i+.5)*graph.step, cy = node.center
+                    const a = phase*2-i*.82
+                    const tilt = .75*Math.sin(phase+i*.63)
+                    const u = Math.cos(tilt), v = Math.sin(tilt)
+                    const x = cx+20*Math.cos(a)*u-12*Math.sin(a)*v
+                    const y = cy+20*Math.cos(a)*v+12*Math.sin(a)*u
+                    c.strokeStyle = node.tone
+                    c.lineWidth = 1
+                    if (i) {
+                        c.globalAlpha = .32
+                        c.beginPath()
+                        c.moveTo(lastX,lastY)
+                        c.lineTo(x,y)
+                        c.stroke()
+                    }
+                    lastX=x
+                    lastY=y
+                    c.save()
+                    c.translate(cx,cy)
+                    c.rotate(tilt)
+                    c.scale(1,.6)
+                    c.globalAlpha=.26
+                    c.beginPath()
+                    c.arc(0,0,20,0,Math.PI*2)
+                    c.stroke()
+                    c.restore()
+                    c.save()
+                    c.translate(x,y)
+                    c.rotate(phase+i)
+                    c.fillStyle=node.tone
+                    c.globalAlpha=.18
+                    c.beginPath()
+                    c.arc(0,0,6,0,Math.PI*2)
+                    c.fill()
+                    c.globalAlpha=.8+.2*Math.sin(a)
+                    const r=4+1.6*Math.sin(a)
+                    c.beginPath()
+                    c.moveTo(0,-r)
+                    for (let k=1;k<=8;++k) {
+                        const d=k%2 ? r*.33 : r
+                        c.lineTo(d*Math.sin(k*Math.PI/4),-d*Math.cos(k*Math.PI/4))
+                    }
+                    c.fill()
+                    c.restore()
+                }
+            }
+        }
+        property real front: -2
+        NumberAnimation on front {
+            id: sweep
+            from: -2; to: 11
+            duration: 850
+            easing.type: Easing.InOutSine
+        }
         Rectangle { y: 57; width: parent.width; height: 1; color: "#20ffffff" }
         Canvas {
             id: wave
@@ -149,35 +269,77 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.clearRect(0,0,width,height)
-                const pts = GlobalStates.visualizerPoints
+                const line = ctx.createLinearGradient(0,0,width,0)
+                line.addColorStop(0,"#83e6db")
+                line.addColorStop(0.5,"#b8bfff")
+                line.addColorStop(1,"#ffb9d5")
                 ctx.beginPath()
-                for (let i=0;i<=144;i++) {
-                    const a = i/16, k = Math.min(8, Math.floor(a)), f = a-k
-                    const db = deck.eq.bands[k]*(1-f)+deck.eq.bands[k+1]*f
-                    const amp = pts.length ? Math.min(1, (pts[Math.floor(i*pts.length/145)] || 0)/100) : 0
-                    const x = (a+0.5)*graph.step
-                    const y = 58-db*4.25 - Math.sin(i*1.81)*amp*9
-                    if (i===0) ctx.moveTo(x,y)
-                    else ctx.lineTo(x,y)
+                for (let i=0;i<10;i++) {
+                    const x = (i+.5)*graph.step
+                    const y = nodes.itemAt(i)?.center ?? 58
+                    if (!i) ctx.moveTo(x,y)
+                    else ctx.bezierCurveTo(x-graph.step/2,nodes.itemAt(i-1)?.center ?? 58,x-graph.step/2,y,x,y)
                 }
-                ctx.lineJoin="round"
-                ctx.strokeStyle="#28ffacd7"; ctx.lineWidth=9; ctx.stroke()
-                ctx.strokeStyle="#dcffc6e2"; ctx.lineWidth=2; ctx.stroke()
+                ctx.strokeStyle=line
+                ctx.globalAlpha=.16
+                ctx.lineWidth=9
+                ctx.stroke()
+                ctx.globalAlpha=1
+                ctx.lineWidth=2
+                ctx.stroke()
+                ctx.lineTo(width-graph.step/2,height)
+                ctx.lineTo(graph.step/2,height)
+                ctx.closePath()
+                const wash = ctx.createLinearGradient(0,0,0,height)
+                wash.addColorStop(0,"#66baaaff")
+                wash.addColorStop(1,"#00baaaff")
+                ctx.fillStyle=wash
+                ctx.fill()
             }
-            Connections { target: deck.eq; function onBandsChanged() { wave.requestPaint() } }
-            Connections { target: GlobalStates; function onVisualizerPointsChanged() { if (deck.visible) wave.requestPaint() } }
+
+
         }
         Repeater {
+            id: nodes
             model: 10
             delegate: Item {
                 id: band
                 required property int index
                 x: index * graph.step; width: graph.step; height: 146
                 readonly property real gain: Number(deck.eq.bands[index] ?? 0)
-                readonly property real center: 58 - gain*4.25
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 7; width: 6; height: 102; radius: 3; color: "#26ffffff" }
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: band.center; width: 6; height: 109-y; radius: 3; color: deck.pink }
-                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: band.center-height/2; width: drag.containsMouse ? 16 : 12; height: width; radius: width/2; color: deck.pink }
+                property real center: 58 - gain*4.25
+                onCenterChanged: wave.requestPaint()
+                Behavior on center {
+                    enabled: !drag.pressed && deck.visible
+                    NumberAnimation { duration: 310; easing.type: Easing.OutCubic }
+                }
+                readonly property real pulse: Math.max(0,1-Math.abs(graph.front-index)/1.5)
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: band.center-height/2
+                    width: 18 + 26*band.pulse; height: width; radius: width/2
+                    color: band.tone
+                    opacity: band.pulse*0.28
+                }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: band.center-height/2
+                    width: 9*band.pulse; height: width; radius: width/2
+                    color: "#fffaff"; z: 1
+                }
+                readonly property color tone: Qt.tint("#83e6db",Qt.rgba(1,.72,.87,index/9))
+                Rectangle { anchors.horizontalCenter: parent.horizontalCenter; y: 7; width: 2; height: 102; radius: 1; color: "#27ffffff" }
+                Rectangle {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: band.center-height/2
+                    width: drag.containsMouse ? 21 : 15
+                    height: width
+                    radius: width/2
+                    color: "#241e32"
+                    border.width: 3
+                    border.color: band.tone
+                    Behavior on width { NumberAnimation { duration: 100 } }
+                }
                 LabelLine {
                     y: 118; anchors.horizontalCenter: parent.horizontalCenter
                     text: drag.containsMouse ? (band.gain>0 ? "+" : "")+band.gain+"dB" : deck.eq.bandLabels[band.index]
@@ -185,7 +347,8 @@ Item {
                 }
                 MouseArea {
                     id: drag
-                    anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                    width: parent.width; height: 115; hoverEnabled: true; cursorShape: Qt.SizeVerCursor
+                    onDoubleClicked: adjust(0)
                     function adjust(n) {
                         const gain = Math.max(-12,Math.min(12,Math.round(n)))
                         if (gain !== band.gain) deck.eq.setBand(band.index,gain)
@@ -206,6 +369,24 @@ Item {
                 width: (deck.width-18)/4; height: 34
                 caption: modelData; hint: ""; chosen: deck.eq.presetName === modelData
                 onClicked: deck.eq.applyPreset(modelData)
+            }
+        }
+    }
+    Row {
+        y: 479
+        spacing: 6
+        LabelLine { width: 100; y: 7; text: "Reverb"; color: deck.ink; font.bold: true }
+        Repeater {
+            model: deck.eq.rooms
+            delegate: Key {
+                required property int index
+                required property string modelData
+                width: 95
+                radius: 16
+                caption: modelData
+                chosen: deck.eq.space === index
+                hint: ["Dry signal", "Short • 0.55 s", "Warm • 1.35 s", "Spacious • 2.6 s"][index]
+                onClicked: deck.eq.setSpace(index)
             }
         }
     }

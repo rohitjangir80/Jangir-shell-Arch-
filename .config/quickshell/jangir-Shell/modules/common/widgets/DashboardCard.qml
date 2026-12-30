@@ -1,4 +1,5 @@
 import QtQuick
+import "../PanelStyles.js" as Styles
 import qs.modules.common
 import qs.modules.common.functions
 
@@ -7,7 +8,9 @@ Rectangle {
 
     property color tint: Appearance.colors.colLayer1
     property real tintOpacity: 0.35
-    property real cardRadius: 21
+    readonly property var panelSkin: Styles.current(Config.options.settings.panelTheme)
+    property real cardRadius: panelSkin.radius
+    readonly property string motion: Config.options.settings.cardMotion
     property Item blurSource: null
 
     property Item pager: null
@@ -27,7 +30,7 @@ Rectangle {
     color: blurSource ? "transparent" : glassDimmed ? ColorUtils.applyAlpha(ColorUtils.mix(tint, "#000000", 0.5), 0.6) : tint
     radius: cardRadius
     border.width: 1
-    border.color: Qt.alpha(Appearance.colors.colOnLayer0, hover.hovered ? 0.24 : 0.095)
+    border.color: Qt.alpha(panelSkin.a ?? Appearance.colors.colOnLayer0, hover.hovered ? 0.55 : 0.16)
     HoverHandler { id: hover; blocking: false }
     Behavior on border.color { ColorAnimation { duration: 170 } }
 
@@ -46,6 +49,7 @@ Rectangle {
 
         sourceComponent: FastBlurred {
             blurSource: root.blurSource
+            blurRadius: 32
             cardRadius: root.cardRadius + 1
             tint: root.tint
             tintOpacity: root.tintOpacity
@@ -58,7 +62,7 @@ Rectangle {
         id: enterAnim
         PauseAnimation { duration: root.animIndex * root.staggerMs }
         ParallelAnimation {
-            NumberAnimation { target: root; property: "animScale"; to: 1; duration: 250 / root.speed; easing.type: Easing.OutQuint }
+            NumberAnimation { target: root; property: "animScale"; to: 1; duration: (root.motion === "Bloom" ? 450 : 250) / root.speed; easing.type: root.motion === "Bloom" ? Easing.OutBack : Easing.OutQuint }
             NumberAnimation { target: root; property: "offsetX"; to: 0; duration: 250 / root.speed; easing.type: Easing.OutCubic }
             NumberAnimation { target: root; property: "offsetY"; to: 0; duration: 250 / root.speed; easing.type: Easing.OutQuint }
             NumberAnimation { target: root; property: "animOpacity"; to: 1; duration: 210 / root.speed; easing.type: Easing.OutCubic }
@@ -76,11 +80,17 @@ Rectangle {
         }
     }
 
-    Component.onCompleted: enterAnim.start()
+    Component.onCompleted: {
+        offsetX = motion === "Glide" ? -32 : 0
+        offsetY = motion === "Float" ? 36 : motion === "Rise" ? 12 : 0
+        animScale = motion === "Bloom" ? 0.78 : motion === "Rise" ? 0.985 : 1
+        if (motion === "Off") animOpacity = 1
+        else enterAnim.start()
+    }
 
     Connections {
         target: root.pager
         ignoreUnknownSignals: true
-        function onPageExitRequested() { enterAnim.stop(); exitAnim.restart() }
+        function onPageExitRequested() { enterAnim.stop(); if (root.motion !== "Off") exitAnim.restart() }
     }
 }

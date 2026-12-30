@@ -1,4 +1,6 @@
 import QtQuick
+import Quickshell
+import Quickshell.Io
 import QtQuick.Layouts
 import qs
 import qs.services
@@ -13,8 +15,13 @@ AbstractBackgroundWidget {
 
     configEntryName: "clock"
 
-    implicitHeight: contentColumn.implicitHeight
-    implicitWidth: contentColumn.implicitWidth
+    // Keep placement and hit testing aligned with the scaled clock.
+    readonly property real desktopScale: GlobalStates.screenLocked ? 1 : Math.min(
+        Math.max(50, Math.min(200, configEntry.sizePercent ?? 100)) / 100,
+        screenWidth / Math.max(1, contentColumn.implicitWidth),
+        screenHeight / Math.max(1, contentColumn.implicitHeight))
+    implicitHeight: contentColumn.implicitHeight * desktopScale
+    implicitWidth: contentColumn.implicitWidth * desktopScale
 
     readonly property string clockStyle: GlobalStates.screenLocked ? Config.options.background.widgets.clock.styleLocked : Config.options.background.widgets.clock.style
     readonly property bool forceCenter: (GlobalStates.screenLocked && Config.options.lock.centerClock)
@@ -26,37 +33,52 @@ AbstractBackgroundWidget {
         return Appearance.colors[propName] ?? root.colText;
     }
     property bool wallpaperSafetyTriggered: false
-    needsColText: clockStyle === "daily"
-    // Fixed positions use the free-placement path without moving the saved drag point.
-    readonly property string positionMode: configEntry.placementStrategy
-    readonly property int anchorIndex: positionMode.startsWith("anchor") ? Number(positionMode.slice(6)) : -1
-    placementStrategy: anchorIndex >= 0 ? "free" : positionMode
-    draggable: positionMode === "free" && !Config.options.background.widgetsLocked && !forceCenter
-    visibleWhenLocked: !Config.options.lock.centerClock || Config.options.lock.showWidgets
-
-    function coordinate(space, slot, margin, saved, automatic) {
-        const span = Math.max(0, space);
-        if (forceCenter) return span / 2;
-        if (anchorIndex < 0)
-            return positionMode === "free" ? Math.max(0, Math.min(saved, span)) : automatic;
-        const inset = Math.min(span / 2, margin);
-        return slot === 0 ? inset : slot === 1 ? span / 2 : span - inset;
+    property color sampledInk: "#fffaf7"
+    readonly property string vesperImage: root.wallpaperPath
+    readonly property var sampleArgs: clockStyle === "vesper" && (configEntry.vesperAuto || !configEntry.vesperColor) &&
+        !wallpaperSafetyTriggered && vesperImage && width > 0 && height > 0 && screenWidth > 0 && screenHeight > 0
+        ? [vesperImage, screenWidth, screenHeight, Math.round(x), Math.round(y), Math.round(width), Math.round(height)] : []
+    onSampleArgsChanged: sampleDelay.restart()
+    Timer {
+        id: sampleDelay
+        running: true
+        interval: 220
+        onTriggered: {
+            if (!root.sampleArgs.length) return
+            if (sampler.running) { restart(); return }
+            sampler.command = ["python3", Quickshell.shellPath("scripts/images/vesper_ink.py")].concat(root.sampleArgs.map(String))
+            sampler.running = true
+        }
     }
-    readonly property real clockX: coordinate(screenWidth - width, anchorIndex % 3, 40, configEntry.x, targetX)
-    readonly property real clockY: coordinate(screenHeight - height, Math.floor(anchorIndex / 3), 64, configEntry.y, targetY)
+    Process {
+        id: sampler
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const result = text.trim()
+                if (/^#[0-9a-f]{6}$/i.test(result)) root.sampledInk = result
+                else root.sampledInk = root.colText
+            }
+        }
+    }
+    needsColText: clockStyle === "daily"
+    draggable: placementStrategy === "free" && !Config.options.background.widgetsLocked && !forceCenter
+    visibleWhenLocked: !Config.options.lock.centerClock || Config.options.lock.showWidgets
+    readonly property real clockX: forceCenter ? Math.max(0,(screenWidth-width)/2) : targetX
+    readonly property real clockY: forceCenter ? Math.max(0,(screenHeight-height)/2) : targetY
     x: clockX
     y: clockY
-
     function restoreXYBinding() {
-        root.x = Qt.binding(() => root.clockX);
-        root.y = Qt.binding(() => root.clockY);
+        root.x = Qt.binding(() => root.clockX)
+        root.y = Qt.binding(() => root.clockY)
+        root.z = Qt.binding(() => root.targetZ)
     }
-    saveDragPosition: positionMode === "free" && !forceCenter
+    saveDragPosition: placementStrategy === "free" && !forceCenter
 
     readonly property int textHorizontalAlignment: Text.AlignHCenter
 
     Column {
         id: contentColumn
+        scale: root.desktopScale
         anchors.centerIn: parent
         spacing: 10
 
@@ -66,6 +88,7 @@ AbstractBackgroundWidget {
             fade: false
             sourceComponent: StudioClock {
                 style: root.clockStyle
+                vesperInk: root.configEntry.vesperAuto ? root.sampledInk : root.configEntry.vesperColor || root.sampledInk
                 now: DateTime.clock.date
                 twelveHour: DateTime.use12HourFormat
             }

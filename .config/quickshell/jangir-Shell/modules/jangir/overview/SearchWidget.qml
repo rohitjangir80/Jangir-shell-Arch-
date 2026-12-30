@@ -20,6 +20,11 @@ Item { // Wrapper
     readonly property int typingResultLimit: 15 // Should be enough to cover the whole view
 
     property string searchingText: LauncherSearch.query
+    property bool historyMode: false
+    readonly property string historyStyle: historyMode ? Config.options.search.clipboardStyle : "classic"
+    readonly property bool carousel: historyStyle === "cards"
+    readonly property real panelWidth: Math.min(Math.max(260,root.Window.width-48),
+        carousel ? 1020 : historyStyle === "journal" ? 470 : historyStyle === "compact" ? 560 : 520)
     property bool showResults: searchingText != ""
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
@@ -197,9 +202,9 @@ Item { // Wrapper
             topMargin: Appearance.sizes.elevationMargin
         }
         clip: true
-        implicitWidth: columnLayout.implicitWidth
+        implicitWidth: root.historyMode ? root.panelWidth : columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
-        radius: searchBar.height / 2 + searchBar.verticalPadding
+        radius: root.historyStyle === "compact" ? 16 : root.carousel ? 25 : searchBar.height / 2 + searchBar.verticalPadding
         color: Qt.tint(Appearance.colors.colUiSurfaceContainer, "#107faaf4")
         border.color: Qt.alpha(Appearance.colors.colPrimary, 0.27)
         border.width: 1
@@ -212,6 +217,7 @@ Item { // Wrapper
 
         ColumnLayout {
             id: columnLayout
+            width: searchWidgetContent.width
             anchors {
                 top: parent.top
                 horizontalCenter: parent.horizontalCenter
@@ -223,11 +229,23 @@ Item { // Wrapper
             layer.effect: OpacityMask {
                 maskSource: Rectangle {
                     width: searchWidgetContent.width
-                    height: searchWidgetContent.width
+                    height: searchWidgetContent.height
                     radius: searchWidgetContent.radius
                 }
             }
 
+            RowLayout {
+                visible: root.historyStyle === "journal" || root.historyStyle === "cards"
+                Layout.fillWidth: true
+                Layout.leftMargin: 22
+                Layout.rightMargin: 22
+                Layout.topMargin: 15
+                Layout.bottomMargin: 5
+                spacing: 10
+                MaterialSymbol { text: root.historyStyle === "journal" ? "history" : "style"; color: Appearance.colors.colPrimary; iconSize: 24 }
+                StyledText { text: "Clipboard"; Layout.fillWidth: true; font.pixelSize: 20; font.weight: Font.DemiBold }
+                StyledText { text: appResults.count + (appResults.count === 1 ? " item" : " items"); color: Appearance.colors.colSubtext }
+            }
             SearchBar {
                 id: searchBar
                 property real verticalPadding: 4
@@ -253,11 +271,14 @@ Item { // Wrapper
                 id: appResults
                 visible: root.showResults
                 Layout.fillWidth: true
-                implicitHeight: Math.min(600, appResults.contentHeight + topMargin + bottomMargin)
+                orientation: root.carousel ? ListView.Horizontal : ListView.Vertical
+                implicitHeight: root.carousel ? 204 : Math.min(root.historyStyle === "compact" ? 350 : root.historyStyle === "journal" ? 760 : 600, Math.max(100,root.Window.height-200), appResults.contentHeight + topMargin + bottomMargin)
+                leftMargin: root.carousel ? 12 : 0
+                rightMargin: leftMargin
                 clip: true
                 topMargin: 10
                 bottomMargin: 10
-                spacing: root.searchingText.startsWith(Config.options.search.prefix.clipboard) ? 6 : 2
+                spacing: root.historyStyle === "cards" ? 10 : root.historyStyle === "compact" ? 1 : root.historyMode ? 6 : 2
                 KeyNavigation.up: searchBar
                 highlightMoveDuration: 100
 
@@ -267,7 +288,14 @@ Item { // Wrapper
                 }
                 onContentYChanged: root.updatePreviewAnchor()
 
-                TouchpadScrollArea { flickable: appResults }
+                TouchpadScrollArea { flickable: appResults; enabled: !root.carousel }
+                WheelHandler {
+                    enabled: root.carousel
+                    onWheel: event => {
+                        const delta = event.pixelDelta.y || event.angleDelta.y
+                        appResults.contentX = Math.max(-12,Math.min(appResults.contentWidth-appResults.width+12,appResults.contentX-delta))
+                    }
+                }
 
                 Connections {
                     target: root
@@ -303,8 +331,12 @@ Item { // Wrapper
                     id: searchItem
                     // The selectable item for each search result
                     required property var modelData
-                    anchors.left: parent?.left
-                    anchors.right: parent?.right
+                    required property int index
+                    historyIndex: index
+                    historyStyle: root.historyStyle
+                    width: root.carousel ? Math.min(317,appResults.width-24) : appResults.width
+                    height: root.carousel ? 184 : implicitHeight
+                    anchors.verticalCenter: root.carousel ? appResults.contentItem.verticalCenter : undefined
                     entry: modelData
                     onSelectedChanged: root.setPreviewItem(searchItem, selected)
                     Component.onDestruction: root.setPreviewItem(searchItem, false)

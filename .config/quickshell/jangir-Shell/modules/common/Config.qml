@@ -184,7 +184,13 @@ Singleton {
 
             property JsonObject hyprland: JsonObject {
                 property JsonObject animations: JsonObject {
-                    property string animation: "normal"
+                    property string animation: "bloom"
+                    property bool customMotion: false
+                    property int motionDuration: 300
+                    property real motionX1: 0.42
+                    property real motionY1: 0
+                    property real motionX2: 0.2
+                    property real motionY2: 1
                     property bool enable: true
                 }
                 property JsonObject autostartApps: JsonObject {
@@ -257,6 +263,8 @@ Singleton {
             }
 
             property JsonObject settings: JsonObject {
+                property string panelTheme: "Iris"
+                property string cardMotion: "Rise"
                 property string style: "default" // default - minimal - dashboard
                 property real borderSize: 1
                 property real animationSpeed: 1
@@ -285,6 +293,7 @@ Singleton {
                 property JsonObject widgets: JsonObject {
                     property bool blurWidgets: false
                     property int glassIntensity: 20
+                    property int widgetTransparency: 35
                     property bool matchWallpaperColors: true
                     property real blurRadius: 32
                     property JsonObject glass: JsonObject {
@@ -300,6 +309,11 @@ Singleton {
                     }
                     property bool shadow: true
                     property list<string> menuHidden: []
+                    property string calendarLayout: "Original"
+                    property string mediaLayout: "Original"
+                    property string resourcesLayout: "Original"
+                    property string gpuLayout: "Original"
+                    property string userCardLayout: "Original"
                     property list<string> auroraWidgets: []
                     property string previousClockStyle: "orbit"
                     property JsonObject clock: JsonObject {
@@ -311,7 +325,10 @@ Singleton {
                         property real z: 0
                         property string style: "aurora"
                         property string color: ""
+                        property int sizePercent: 100
                         property string styleLocked: "sage"
+                        property bool vesperAuto: true
+                        property string vesperColor: ""
                         property JsonObject orbit: JsonObject {
                             property real blurRadius: 28
                             property bool wallpaperColors: true
@@ -438,6 +455,7 @@ Singleton {
                         property string colorSource: "theme" // "theme", "cover"
                         property real sensitivity: 1
                         property int height: 260
+                        property int starFadeVariation: 75
                         property int particleFadeHeight: 30 // Percentage of widget height above the wave
                         property int ringSize: 380
                     }
@@ -559,6 +577,7 @@ Singleton {
                 property bool visualizer: true
                 property string style: "prism_blade"
                 property string panelStyle: "follow"
+                property string panelLayout: "split"
                 property int motionDuration: 170
                 property real motionX1: 1/3
                 property real motionY1: 1
@@ -900,6 +919,10 @@ Singleton {
             }
 
             property JsonObject search: JsonObject {
+                property string launcherStyle: "grid"
+                property string launcherMotion: "bloom"
+                property string clipboardStyle: "journal"
+                property string clipboardMotion: "fold"
                 property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
                 property list<string> excludedSites: ["quora.com", "facebook.com"]
@@ -1065,6 +1088,7 @@ Singleton {
             }
             
             property JsonObject wallpaperSelector: JsonObject {
+                property string pickerStyle: "Classic"
                 property bool useSystemFileDialog: false
                 property bool showBlurBackground: false
                 property bool showHomePath: true

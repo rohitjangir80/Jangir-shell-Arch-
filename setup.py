@@ -57,7 +57,7 @@ def prepare(stage):
     if current.is_file():
         shutil.copy2(current, hypr / 'monitors.lua')
     idle = hypr / 'hypridle.conf'
-    idle.write_text(idle.read_text().replace('/home/jangir/', str(home) + '/'))
+    idle.write_text(idle.read_text().replace('/home/jangir/', str(home) + '/').replace('$HOME/', str(home) + '/'))
     for desktop in ("cinejoy-panel.desktop", "local.jangir.Downloads.desktop", "cache-panel.desktop", "org.gnome.Showtime.desktop"):
         launcher = stage / ".local/share/applications" / desktop
         launcher.write_text(launcher.read_text().replace("/home/jangir/", str(home) + "/"))
@@ -70,6 +70,7 @@ def prepare(stage):
     data['background'].update(wallpaperPath=wall, thumbnailPath=wall)
     data['profile'].update(avatarPath=str(home / 'Pictures'), avatarPicture='')
     data['sidebar']['bannerImage'] = ''
+    data['screenRecord']['savePath'] = str(home / 'Videos')
     for section in data.values():
         if isinstance(section, dict) and section.get('savePath') == '/home/jangir/Videos':
             section['savePath'] = str(home / 'Videos')

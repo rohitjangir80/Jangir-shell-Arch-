@@ -4,6 +4,7 @@ import Quickshell
 
 Loader {
     id: face
+    required property color vesperInk
     required property string style
     required property date now
     required property bool twelveHour
@@ -36,19 +37,19 @@ Loader {
                 text: face.now.toLocaleDateString(Qt.locale("en_US"), "dddd").toUpperCase()
                 font.family: weekdayFont.name
                 font.pixelSize: 53
-                color: "#eefffaf7"
+                color: face.vesperInk
             }
             Caption {
                 text: face.now.toLocaleDateString(Qt.locale("en_US"), "MMMM d, yyyy").toUpperCase()
                 font.pixelSize: 20
                 font.letterSpacing: 1
-                color: "#f1dae6"
+                color: face.vesperInk
             }
             Caption {
                 text: face.hour + ":" + face.minute + face.period
                 font.pixelSize: 16
                 font.letterSpacing: 0.6
-                color: "#ddfffaf7"
+                color: face.vesperInk
             }
         }
     }

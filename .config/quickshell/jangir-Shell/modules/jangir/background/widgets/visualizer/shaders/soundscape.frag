@@ -18,6 +18,9 @@ layout(std140, binding=0) uniform buf {
     vec4 color1, color2, color3;
     vec4 b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12;
     vec4 p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12;
+#ifdef STARDUST
+    float starFadeVariation;
+#endif
 } u;
 
 float sampleBand(int i, bool peak) {
@@ -146,11 +149,20 @@ void main() {
     float endHeight = start+0.055;
     float base = (0.13 + 0.33*level + 0.028*sin(23.*x+t))
                * min(1.,(0.99-endHeight)/0.49);
+#ifdef STARDUST
+    // No common clipping plane or bright trace. Keep the wave as a soft glow.
+    float spread = clamp(u.starFadeVariation,0.,1.);
+    float d = abs(y-base)*H;
+    alpha = 0.08*exp2(-d*0.052);
+    rgb = a*alpha;
+    {
+#else
     float d = abs(y-base)*H;
     alpha = 0.15*exp2(-d*0.052)+0.46*exp2(-d*d*0.86);
     rgb = a*alpha;
     float visibility = 1.-smoothstep(start,endHeight,y-base);
     if (visibility > 0.) {
+#endif
         for(int i=0;i<5;i++) {
             float f = float(i);
 #ifdef BOKEH
@@ -165,13 +177,23 @@ void main() {
 #endif
             float along = X+f*83.+5.*sin(t*0.71+f*3.);
             float seed = floor(along/pitch)+f*147.;
-            float age = fract(hash(seed)+t*speed*(0.11+hash(seed+8.)*0.19));
+            float cycle = hash(seed)+t*speed*(0.11+hash(seed+8.)*0.19);
+            float age = fract(cycle);
             float dx = mod(along,pitch)-pitch*0.5;
-            // Every particle crosses the fade band before its animation loops.
+#ifdef STARDUST
+            // Each ascent has a stable, independent apex and fade duration.
+            float id = seed*1.37+floor(cycle)*17.91;
+            float apex = (start+0.055)*mix(1.,mix(0.23,1.32,hash(id)),spread);
+            float rise = mix(-0.025,apex,age);
+            float fadeStart = mix(0.60,0.83,hash(id+3.71));
+            float particleVisibility = 1.-smoothstep(fadeStart,1.,age);
+#else
             float rise = mix(-0.025,endHeight+0.055,age);
+            float particleVisibility = visibility;
+#endif
             float dy = (y-base-rise)*H;
             float r2 = dx*dx+dy*dy;
-            float pulse = smoothstep(0.,0.085,age)*visibility;
+            float pulse = smoothstep(0.,0.085,age)*particleVisibility;
 #ifdef SPARKS
             float tail = max(0.,-dy);
             float streak = dx+0.21*tail;
@@ -194,6 +216,10 @@ void main() {
             alpha += k*(1.-alpha);
         }
     }
+#ifdef STARDUST
+    // Feather the actual widget edge, including rays during loud peaks.
+    edge *= 1.-smoothstep(0.76,1.,y);
+#endif
 #elif defined(TIDE)
     // Let the upper contours linger at the peaks as the lower ones recede.
     float live = sqrt(clamp(spectrum(x*n,false),0.,1.));

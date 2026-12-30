@@ -1,0 +1,23 @@
+@import url("file:///usr/share/themes/adw-gtk3-dark/gtk-3.0/gtk.css");
+window.background, .background { background-color: #272338; color: #f6edff; }
+headerbar, .titlebar, menubar {
+  background-image: none;
+  background-color: #191726;
+  color: #ded1f3;
+}
+headerbar:backdrop, .titlebar:backdrop { background-color: #211f2e; color: #baafce; }
+toolbar, .toolbar, notebook, notebook > header > tabs > tab:checked {
+  background-image: none;
+  background-color: #332c46;
+  color: #f8efff;
+}
+entry, textview, .view, .view text {
+  background-image: none;
+  background-color: #1b192a;
+  color: #f5edff;
+  caret-color: #95e8d5;
+}
+menu, popover, tooltip, tooltip.background { background-color: #2c263e; color: #f6efff; }
+menuitem:hover, row:hover, button:hover { background-image: none; background-color: #514264; color: #fff4ff; }
+selection, *:selected { background-color: #cbb1fa; color: #24192e; }
+link { color: #98e5d7; }

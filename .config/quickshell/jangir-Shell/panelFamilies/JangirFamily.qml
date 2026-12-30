@@ -24,7 +24,6 @@ import qs.modules.jangir.sidebarRight
 import qs.modules.jangir.overlay
 import qs.modules.jangir.verticalBar
 import qs.modules.jangir.wallpaperSelector
-import qs.modules.jangir.desktopMenu
 import qs.modules.jangir.dropover
 import qs.modules.jangir.frame
 
@@ -48,7 +47,6 @@ Scope {
     PanelLoader { component: SidebarRight {} }
     PanelLoader { component: WallpaperSelector {} }
     PanelLoader { component: Settings {} }
-    PanelLoader { component: DesktopMenu {} }
     PanelLoader { extraCondition: GlobalStates.dropShelfOpen; component: DropShelfPanel {} }
     PanelLoader { component: NiriBackdrop {} }
     PanelLoader { component: ScreenFrame {} }

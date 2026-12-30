@@ -154,16 +154,18 @@ AbstractBackgroundWidget {
             border.color: (root.wallPalette ? Qt.alpha(root.wallPalette.primary, 0.278) : "#478de6d2")
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: Qt.alpha((root.wallPalette?.start ?? "#254044"), 1 - root.glassLevel * 0.47) }
-                GradientStop { position: 0.52; color: Qt.alpha((root.wallPalette?.base ?? "#17232e"), 1 - root.glassLevel * 0.47) }
-                GradientStop { position: 1; color: Qt.alpha((root.wallPalette?.end ?? "#302b47"), 1 - root.glassLevel * 0.47) }
+                GradientStop { position: 0; color: Qt.alpha((root.wallPalette?.start ?? "#254044"), root.surfaceOpacity) }
+                GradientStop { position: 0.52; color: Qt.alpha((root.wallPalette?.base ?? "#17232e"), root.surfaceOpacity) }
+                GradientStop { position: 1; color: Qt.alpha((root.wallPalette?.end ?? "#302b47"), root.surfaceOpacity) }
             }
-            visible: root.sizeMode === "2x2"
+            visible: root.contentStyle === "Original" && root.sizeMode === "2x2"
         }
 
+        Component { id: customFace; StudioFace { widget: root } }
         Loader {
             anchors.fill: parent
             sourceComponent: {
+                if (root.contentStyle !== "Original") return customFace
                 if (root.sizeMode === "1x1") return oneByOneContent
                 if (root.sizeMode === "1x2") return oneByTwoContent
                 if (root.sizeMode === "2x3") return twoByThreeContent

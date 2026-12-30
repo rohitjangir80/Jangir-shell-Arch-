@@ -467,7 +467,7 @@ switch() {
     deactivate
 
     if [[ -z "$colors_lock_flag" ]]; then
-        "$SCRIPT_DIR"/applycolor.sh
+        TERMINAL_WALLPAPER="$imgpath" "$SCRIPT_DIR"/applycolor.sh
         update_icon_scheme "$mode_flag"
     fi
 
