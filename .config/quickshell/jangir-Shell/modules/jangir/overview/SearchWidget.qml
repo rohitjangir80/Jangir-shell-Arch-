@@ -272,7 +272,8 @@ Item { // Wrapper
                 visible: root.showResults
                 Layout.fillWidth: true
                 orientation: root.carousel ? ListView.Horizontal : ListView.Vertical
-                implicitHeight: root.carousel ? 204 : Math.min(root.historyStyle === "compact" ? 350 : root.historyStyle === "journal" ? 760 : 600, Math.max(100,root.Window.height-200), appResults.contentHeight + topMargin + bottomMargin)
+                Layout.bottomMargin: root.carousel ? 18 : 0
+                implicitHeight: root.carousel ? 184 : Math.min(root.historyStyle === "compact" ? 350 : root.historyStyle === "journal" ? 760 : 600, Math.max(100,root.Window.height-200), appResults.contentHeight + topMargin + bottomMargin)
                 leftMargin: root.carousel ? 12 : 0
                 rightMargin: leftMargin
                 clip: true
@@ -336,7 +337,6 @@ Item { // Wrapper
                     historyStyle: root.historyStyle
                     width: root.carousel ? Math.min(317,appResults.width-24) : appResults.width
                     height: root.carousel ? 184 : implicitHeight
-                    anchors.verticalCenter: root.carousel ? appResults.contentItem.verticalCenter : undefined
                     entry: modelData
                     onSelectedChanged: root.setPreviewItem(searchItem, selected)
                     Component.onDestruction: root.setPreviewItem(searchItem, false)

@@ -15,11 +15,6 @@ Rectangle {
     property bool blur: false
     property string blurText: "Image hidden"
 
-    property string imageDecodePath: Directories.cliphistDecode
-    property string imageDecodeFileName: `${entryNumber}`
-    property string imageDecodeFilePath: `${imageDecodePath}/${imageDecodeFileName}`
-    property string source
-
     property int entryNumber: {
         if (!root.entry)
             return 0;
@@ -39,7 +34,7 @@ Rectangle {
         return match ? parseInt(match[2]) : 0;
     }
     property real scale: {
-        return Math.min(root.maxWidth / imageWidth, root.maxHeight / imageHeight, 1);
+        return imageWidth && imageHeight ? Math.min(root.maxWidth / imageWidth, root.maxHeight / imageHeight, 1) : 0;
     }
 
     color: Appearance.colors.colLayer1
@@ -47,25 +42,34 @@ Rectangle {
     implicitHeight: imageHeight * scale
     implicitWidth: imageWidth * scale
 
-    Component.onCompleted: {
-        decodeImageProcess.running = true;
-    }
-
-    Process {
-        id: decodeImageProcess
-        command: ["bash", "-c", `[ -f ${imageDecodeFilePath} ] || echo '${StringUtils.shellSingleQuoteEscape(root.entry)}' | ${Cliphist.cliphistBinary} decode > '${imageDecodeFilePath}'`]
-        onExited: (exitCode, exitStatus) => {
-            if (exitCode === 0) {
-                root.source = imageDecodeFilePath;
-            } else {
-                console.error("[CliphistImage] Failed to decode image for entry:", root.entry);
-                root.source = "";
-            }
+    // Keep a bounded thumbnail per delegate. A closing list or preview must
+    // never delete another delegate's image while Qt is still decoding it.
+    property string thumbnail: ""
+    onEntryNumberChanged: refresh.restart()
+    Component.onCompleted: refresh.restart()
+    Timer {
+        id: refresh
+        interval: 30
+        onTriggered: {
+            root.thumbnail = ""
+            if (decodeImageProcess.running) { restart(); return }
+            if (root.entryNumber <= 0) return
+            decodeImageProcess.requestId = root.entryNumber
+            decodeImageProcess.running = true
         }
     }
-
-    Component.onDestruction: {
-        Quickshell.execDetached(["bash", "-c", `[ -f '${imageDecodeFilePath}' ] && rm -f '${imageDecodeFilePath}'`]);
+    Process {
+        id: decodeImageProcess
+        property int requestId: 0
+        command: ["bash", "-o", "pipefail", "-c",
+            '"$1" decode "$2" | magick -limit thread 1 "-[0]" -thumbnail "800x600>" -strip png:- | base64 -w0',
+            "preview", Cliphist.cliphistBinary, String(requestId)]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (text && root.entryNumber === decodeImageProcess.requestId)
+                    root.thumbnail = "data:image/png;base64," + text
+            }
+        }
     }
 
     layer.enabled: true
@@ -81,7 +85,8 @@ Rectangle {
         id: image
         anchors.fill: parent
 
-        source: Qt.resolvedUrl(root.source)
+        source: root.thumbnail
+        cache: false
         fillMode: Image.PreserveAspectFit
         antialiasing: true
         asynchronous: true
