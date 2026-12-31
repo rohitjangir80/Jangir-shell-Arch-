@@ -106,7 +106,8 @@ Item {
         if (e.when === "dockmagnify" && !Config.options.dock.magnify) return false;
         if (e.when === "dockhug" && Config.options.dock.style !== "hug") return false;
         if (e.when === "dockfloat" && Config.options.dock.style !== "float") return false;
-        if (e.when === "stardust" && DesktopWidgets.visualizerStyle !== "stardust") return false;
+        if (e.when === "particles" && !["fireflies", "sparks", "bokeh", "stardust"].includes(DesktopWidgets.visualizerStyle)) return false;
+        if (e.when === "glow" && !["fireflies", "stardust"].includes(DesktopWidgets.visualizerStyle)) return false;
         if (e.when === "vesper" && Config.options.background.widgets.clock.style !== "vesper") return false;
         if (e.when === "clockorbit") {
             const clock = Config.options.background.widgets.clock;

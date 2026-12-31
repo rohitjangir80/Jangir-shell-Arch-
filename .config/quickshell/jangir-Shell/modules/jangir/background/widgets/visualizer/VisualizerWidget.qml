@@ -107,8 +107,10 @@ AbstractBackgroundWidget {
 
     VisualizerShader {
         anchors.fill: parent
+        anchors.topMargin: ["stardust", "fireflies"].includes(root.style) ? -0.6 * root.height : 0
         style: root.style === "mirror" ? "prism-peaks" : root.style
         starFadeVariation: Math.max(0, Math.min(100, root.configEntry.starFadeVariation ?? 75)) / 100
+        particleSize: Math.max(50, Math.min(200, root.configEntry.particleSize ?? 100)) / 100
         particleFade: Math.max(5, Math.min(75, root.configEntry.particleFadeHeight ?? 30)) / 100
         engine: levelEngine
         color1: root.visualizerColors[0]

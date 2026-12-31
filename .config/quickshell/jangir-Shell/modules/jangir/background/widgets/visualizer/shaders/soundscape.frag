@@ -9,7 +9,7 @@ layout(std140, binding=0) uniform buf {
     float fade;
     vec2 resolution;
     float bandCount;
-#if defined(FIREFLIES) || defined(SPARKS) || defined(BOKEH) || defined(STARDUST)
+#if defined(SPARKS) || defined(BOKEH) || defined(GLOW)
 #define PARTICLES
     float particleFade;
 #else
@@ -18,8 +18,12 @@ layout(std140, binding=0) uniform buf {
     vec4 color1, color2, color3;
     vec4 b0,b1,b2,b3,b4,b5,b6,b7,b8,b9,b10,b11,b12;
     vec4 p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11,p12;
-#ifdef STARDUST
+#ifdef GLOW
     float starFadeVariation;
+    float starMode;
+#endif
+#ifdef PARTICLES
+    float particleSize;
 #endif
 } u;
 
@@ -48,7 +52,7 @@ float spectrum(float x, bool peak) {
     return dot(w, vec4(sampleBand(i-1, peak), sampleBand(i, peak), sampleBand(i+1, peak), sampleBand(i+2, peak))) / 6.0;
 }
 
-// Compile one variant per effect with qsb --qt6 -D SILK, SKYLINE, TIDE, FIREFLIES, SPARKS, BOKEH, STARDUST, VEIL, GRID or ECLIPSE.
+// Compile one variant per effect with qsb --qt6 -D SILK, SKYLINE, TIDE, SPARKS, BOKEH, GLOW, VEIL, GRID or ECLIPSE.
 float hash(float v) { return fract(sin(v*91.27+17.13)*12983.31); }
 void main() {
     float x = qt_TexCoord0.x;
@@ -149,17 +153,19 @@ void main() {
     float endHeight = start+0.055;
     float base = (0.13 + 0.33*level + 0.028*sin(23.*x+t))
                * min(1.,(0.99-endHeight)/0.49);
-#ifdef STARDUST
-    // No common clipping plane or bright trace. Keep the wave as a soft glow.
+#ifdef GLOW
+    // Extra canvas above the widget keeps the original baseline and pixel scale.
+    y *= 1.6;
+    H /= 1.6;
     float spread = clamp(u.starFadeVariation,0.,1.);
-    float d = abs(y-base)*H;
-    alpha = 0.08*exp2(-d*0.052);
-    rgb = a*alpha;
-    {
-#else
+#endif
+    // Fireflies and Stardust share the same audio-reactive line.
     float d = abs(y-base)*H;
     alpha = 0.15*exp2(-d*0.052)+0.46*exp2(-d*d*0.86);
     rgb = a*alpha;
+#ifdef GLOW
+    {
+#else
     float visibility = 1.-smoothstep(start,endHeight,y-base);
     if (visibility > 0.) {
 #endif
@@ -180,10 +186,10 @@ void main() {
             float cycle = hash(seed)+t*speed*(0.11+hash(seed+8.)*0.19);
             float age = fract(cycle);
             float dx = mod(along,pitch)-pitch*0.5;
-#ifdef STARDUST
+#ifdef GLOW
             // Each ascent has a stable, independent apex and fade duration.
             float id = seed*1.37+floor(cycle)*17.91;
-            float apex = (start+0.055)*mix(1.,mix(0.23,1.32,hash(id)),spread);
+            float apex = (start+0.055)*mix(1.,mix(0.28,1.44,hash(id)),spread);
             float rise = mix(-0.025,apex,age);
             float fadeStart = mix(0.60,0.83,hash(id+3.71));
             float particleVisibility = 1.-smoothstep(fadeStart,1.,age);
@@ -192,6 +198,15 @@ void main() {
             float particleVisibility = visibility;
 #endif
             float dy = (y-base-rise)*H;
+#ifdef GLOW
+            float drift = 1.-u.starMode;
+            float phase = 6.283*hash(seed+23.);
+            dx += drift*1.6*sin(phase+t*1.35);
+            dy += drift*2.4*cos(phase+t*0.95);
+#endif
+            float scale = max(0.5,u.particleSize);
+            dx /= scale;
+            dy /= scale;
             float r2 = dx*dx+dy*dy;
             float pulse = smoothstep(0.,0.085,age)*particleVisibility;
 #ifdef SPARKS
@@ -203,22 +218,34 @@ void main() {
             float radius = 3.+8.*hash(seed+4.)+2.*beat;
             float ring = abs(sqrt(r2)-radius);
             float light = 0.48*exp2(-ring*ring*0.5)+0.32*exp2(-r2/(radius*radius));
-#elif defined(STARDUST)
-            float twinkle = pow(0.5+0.5*sin(4.*t+seed),4.);
-            float rays = exp2(-min(dx*dx,dy*dy)*2.-r2*0.055);
-            float light = exp2(-r2*0.65)+twinkle*(rays+0.23*exp2(-r2*0.026));
-#else
-            float light = exp2(-r2/(1.2+4.*hash(seed+4.))) + 0.18*exp2(-r2*0.027);
+#elif defined(GLOW)
+            float starPhase = t*(2.4+3.2*hash(seed+5.))+seed;
+            float twinkle = pow(0.5+0.5*sin(starPhase),4.);
+            float size = 0.65+0.60*hash(id+2.)+0.16*beat;
+            float starR2 = r2/(size*size);
+            float rays = exp2(-min(dx*dx,dy*dy)*2.-starR2*0.055);
+            float star = exp2(-starR2*0.65)+twinkle*(rays+0.28*exp2(-starR2*0.036));
+            float flicker = 0.5+0.5*sin(phase+t*(1.8+1.6*hash(seed+9.)));
+            float radius = 0.85+0.95*hash(seed+4.)+0.25*beat;
+            float core = exp2(-r2/(radius*radius));
+            float halo = exp2(-r2*0.052);
+            float firefly = (core+halo*(0.18+0.16*flicker))*(0.58+0.55*flicker);
+            float light = mix(firefly,star,u.starMode);
 #endif
+            // Fade enlarged halos before the neighboring particle cell.
+            pulse *= 1.-smoothstep(0.36,0.5,abs(mod(along,pitch)/pitch-0.5));
             float k = min(1.,light*pulse*(0.73+0.47*level+beat));
             vec3 tint = mix(a,b,hash(seed));
+#ifdef GLOW
+            tint = mix(tint,vec3(1.,0.93,0.64),0.36*core*drift);
+#endif
             rgb += mix(tint,vec3(1.),0.54*k)*k*(1.-alpha);
             alpha += k*(1.-alpha);
         }
     }
-#ifdef STARDUST
-    // Feather the actual widget edge, including rays during loud peaks.
-    edge *= 1.-smoothstep(0.76,1.,y);
+#ifdef GLOW
+    // Only feather residual halo pixels beyond the highest possible apex.
+    edge *= 1.-smoothstep(1.53,1.6,y);
 #endif
 #elif defined(TIDE)
     // Let the upper contours linger at the peaks as the lower ones recede.

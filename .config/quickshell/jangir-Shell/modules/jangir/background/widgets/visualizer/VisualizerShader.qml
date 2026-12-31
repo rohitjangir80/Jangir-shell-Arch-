@@ -9,7 +9,9 @@ ShaderEffect {
 
     required property string style
     required property VisualizerEngine engine
+    readonly property real starMode: style === "stardust" ? 1 : 0
     property real starFadeVariation: 0.75
+    property real particleSize: 1.0
     property real particleFade: 0.30
     property color color1
     property color color2
@@ -33,7 +35,7 @@ ShaderEffect {
 
     visible: fade > 0
     blending: true
-    fragmentShader: Qt.resolvedUrl(`shaders/${style}.frag.qsb`)
+    fragmentShader: Qt.resolvedUrl(`shaders/${["stardust", "fireflies"].includes(style) ? "glow" : style}.frag.qsb`)
 
     Connections {
         target: root.engine

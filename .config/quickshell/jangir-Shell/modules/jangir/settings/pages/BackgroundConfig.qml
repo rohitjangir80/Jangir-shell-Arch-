@@ -792,14 +792,25 @@ ContentPage {
                     }
                 }
                 ConfigSlider {
-                    visible: DesktopWidgets.visualizerStyle === "stardust"
-                    text: Translation.tr("Star fade variation (%)")
+                    visible: ["fireflies", "stardust"].includes(DesktopWidgets.visualizerStyle)
+                    text: Translation.tr("Particle fade variation (%)")
                     buttonIcon: "auto_awesome"
                     value: settingsVisualizer.entry.starFadeVariation
                     from: 0
                     to: 100
                     stopIndicatorValues: [75]
                     onMoved: settingsVisualizer.entry.starFadeVariation = Math.round(value)
+                }
+                ConfigSlider {
+                    visible: ["fireflies", "sparks", "bokeh", "stardust"].includes(DesktopWidgets.visualizerStyle)
+                    text: Translation.tr("Particle size (%)")
+                    buttonIcon: "bubble_chart"
+                    usePercentTooltip: false
+                    value: settingsVisualizer.entry.particleSize
+                    from: 50
+                    to: 200
+                    stopIndicatorValues: [100]
+                    onMoved: settingsVisualizer.entry.particleSize = Math.round(value)
                 }
                 ConfigSlider {
                     visible: ["fireflies", "sparks", "bokeh", "stardust"].includes(DesktopWidgets.visualizerStyle)

@@ -456,6 +456,7 @@ Singleton {
                         property real sensitivity: 1
                         property int height: 260
                         property int starFadeVariation: 75
+                        property int particleSize: 100
                         property int particleFadeHeight: 30 // Percentage of widget height above the wave
                         property int ringSize: 380
                     }
