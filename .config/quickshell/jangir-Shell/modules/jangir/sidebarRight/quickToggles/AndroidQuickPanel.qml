@@ -12,6 +12,7 @@ import qs.modules.jangir.sidebarRight.quickToggles.androidStyle
 AbstractQuickPanel {
     id: root
     property bool editMode: false
+    property real entrance: 1
     property string arrangement: "custom"
     Layout.fillWidth: true
 
@@ -21,23 +22,22 @@ AbstractQuickPanel {
     Behavior on implicitHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
-    property real spacing: 9
+    property real spacing: arrangement === "console" ? 2 : 9
     property real padding: 6
     readonly property real baseCellWidth: {
         const availableWidth = root.width - (root.padding * 2) - (root.spacing * (root.columns))
         return availableWidth / root.columns
     }
-    readonly property real baseCellHeight: 56
+    readonly property real baseCellHeight: arrangement === "keycaps" ? 82 : arrangement === "ribbon" ? 66 : arrangement === "console" ? 49 : 56
 
     readonly property list<string> availableToggleTypes: {
         const base = ["network", "bluetooth", "idleInhibitor", "easyEffects", "nightLight", "darkMode", "cloudflareWarp", "gameMode", "screenSnip", "colorPicker", "onScreenKeyboard", "mic", "audio", "notifications", "powerProfile","musicRecognition", "antiFlashbang", "vpn"]
         return WM.compositor === "hyprland" ? base : base.filter(t => t !== "gameMode")
     }
     readonly property int columns: {
-        if (arrangement === "split") return 3
-        if (arrangement === "dock") return Math.max(1, Math.min(toggles.length, Math.floor((width-12)/66)))
-        if (arrangement === "list") return toggles.length > 9 ? 4 : 2
-        if (arrangement === "duo" || arrangement === "mosaic") return 4
+        if (arrangement === "keycaps") return width < 365 ? 3 : 4
+        if (arrangement === "ribbon") return width < 365 ? 2 : 6
+        if (arrangement === "console") return 1
         return Config.options.sidebar.quickToggles.android.columns
     }
     readonly property list<var> toggles: {
@@ -45,10 +45,19 @@ AbstractQuickPanel {
         const raw = Config.options.sidebar.quickToggles.android.toggles
         const items = raw.filter(t => t && (WM.compositor === "hyprland" || t.type !== "gameMode"))
         if (arrangement === "custom") return items
-        return items.map((item,i) => ({
-            type: item.type,
-            size: arrangement === "duo" || arrangement === "list" || (arrangement === "mosaic" && i < 2) ? 2 : 1
-        }))
+        return items.map((item, i) => {
+            let size = 1
+            if (arrangement === "ribbon") {
+                // Alternate pairs and trios, balancing the last row.
+                const slot = i % 5
+                const start = i - (slot < 2 ? slot : slot - 2)
+                const count = Math.min(slot < 2 ? 2 : 3, items.length - start)
+                size = columns === 2 ? 1 : columns / count
+            } else if (arrangement === "keycaps" && i === items.length - 1) {
+                size = columns - i % columns
+            }
+            return { type: item.type, size: size }
+        })
     }
     readonly property list<var> toggleRows: toggleRowsForList(toggles)
     readonly property list<var> unusedToggles: {
@@ -91,6 +100,8 @@ AbstractQuickPanel {
 
         Column {
             id: usedRows
+            readonly property string arrangement: root.arrangement
+            readonly property real entrance: root.entrance
             spacing: root.spacing
 
             Repeater {

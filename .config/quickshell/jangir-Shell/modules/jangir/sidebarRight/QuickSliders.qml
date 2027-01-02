@@ -11,6 +11,9 @@ import Quickshell.Services.UPower
 
 Rectangle {
     id: root
+    property string arrangement: "custom"
+    readonly property bool meter: arrangement === "keycaps" || arrangement === "console"
+    readonly property bool pill: arrangement === "ribbon"
     WindowGlass {
         anchors.fill: parent
         glassEnabled: (parent?.color.a ?? 0) > 0
@@ -23,7 +26,7 @@ Rectangle {
 
     implicitWidth: contentItem.implicitWidth + root.horizontalPadding * 2
     implicitHeight: contentItem.implicitHeight + root.verticalPadding * 2
-    radius: Island.Theme.panelSkin?.radius ?? 18
+    radius: root.meter ? 6 : root.pill ? 26 : Island.Theme.panelSkin?.radius ?? 18
     color: Island.Theme.tile
     border.color: Qt.alpha(Island.Theme.controlAccent(0), 0.24)
     property real verticalPadding: 8
@@ -107,13 +110,22 @@ Rectangle {
         property string secondaryMaterialSymbol
         implicitHeight: 40
         padding: 0
-        leftPadding: 0
-        rightPadding: 0
+        leftPadding: root.meter ? 32 : 0
+        rightPadding: root.meter ? 52 : 0
+        StyledText {
+            visible: root.meter
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            text: Math.round(quickSlider.value * 100) + "%"
+            font.pixelSize: 12
+            font.family: "monospace"
+        }
         background: Rectangle {
             y: (quickSlider.height - height) / 2
-            width: quickSlider.width
-            height: 26
-            radius: Math.min(13, Island.Theme.panelSkin?.badge ?? 13)
+            x: quickSlider.leftPadding
+            width: quickSlider.availableWidth
+            height: root.meter ? (root.arrangement === "console" ? 4 : 10) : root.pill ? 34 : 26
+            radius: root.meter ? 2 : root.pill ? 17 : Math.min(13, Island.Theme.panelSkin?.badge ?? 13)
             color: "#42000000"
             border.color: "#22ffffff"
             Rectangle {
@@ -128,20 +140,20 @@ Rectangle {
             }
             MaterialSymbol {
                 anchors.left: parent.left
-                anchors.leftMargin: 6
+                anchors.leftMargin: root.meter ? -30 : 6
                 anchors.verticalCenter: parent.verticalCenter
                 iconSize: 17
-                color: Island.Theme.panelInk
+                color: root.meter ? Island.Theme.foreground : Island.Theme.panelInk
                 text: quickSlider.secondaryMaterialSymbol && quickSlider.value < 0.3 ? quickSlider.secondaryMaterialSymbol : quickSlider.materialSymbol
             }
         }
         handle: Rectangle {
-            implicitWidth: 26
-            implicitHeight: 26
-            x: (quickSlider.width - width) * quickSlider.visualPosition
+            implicitWidth: root.meter ? 6 : 26
+            implicitHeight: root.meter ? 20 : 26
+            x: quickSlider.leftPadding + (quickSlider.availableWidth - width) * quickSlider.visualPosition
             y: (quickSlider.height - height) / 2
             radius: width / 2
-            color: quickSlider.position < 0.09 ? "transparent" : "white"
+            color: root.meter ? Island.Theme.foreground : quickSlider.position < 0.09 ? "transparent" : "white"
             border.color: "#25000000"
         }
     }

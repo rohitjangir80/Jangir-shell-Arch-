@@ -85,7 +85,7 @@ apply_term() {
   if [[ -f "$wallpaper" ]] && palette=$("$STATE_DIR/.venv/bin/python" \
       "$SCRIPT_DIR/generate_colors_material.py" --path "$wallpaper" \
       --mode dark --scheme scheme-tonal-spot --blend_bg_fg \
-      --termscheme "$SCRIPT_DIR/terminal/scheme-base.json") && [[ $palette == *'$term15:'* ]]; then
+      --harmony 0.24 --harmonize_threshold 12 --term_fg_boost 0 --termscheme "$SCRIPT_DIR/terminal/scheme-readable.json") && [[ $palette == *'$term15:'* ]]; then
     local -a colorlist colorvalues
     mapfile -t colorlist < <(cut -d: -f1 <<< "$palette")
     mapfile -t colorvalues < <(cut -d' ' -f2 <<< "$palette" | tr -d ';')

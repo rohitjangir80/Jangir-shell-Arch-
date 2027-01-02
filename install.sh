@@ -11,10 +11,11 @@ if [[ $EUID == 0 ]]; then
     exit 1
 fi
 case "${1:-}" in
+    --check) exec python3 setup.py --check ;;
     --restore) exec python3 setup.py --restore "${2:?Supply the backup directory}" ;;
     --config-only) exec python3 setup.py ;;
     "") ;;
-    *) echo "Usage: ./install.sh [--dry-run | --config-only | --restore BACKUP]" >&2; exit 2 ;;
+    *) echo "Usage: ./install.sh [--dry-run | --check | --config-only | --restore BACKUP]" >&2; exit 2 ;;
 esac
 [[ -f /etc/arch-release ]] || { echo "Requires Arch Linux"; exit 1; }
 [[ -d .local/share/icons/BreezeX-RosePineDawn-Linux ]] || { echo "Use a full clone of the repository"; exit 1; }

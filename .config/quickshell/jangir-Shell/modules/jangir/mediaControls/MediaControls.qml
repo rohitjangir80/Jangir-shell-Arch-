@@ -96,7 +96,7 @@ Scope {
         id: cavaProc
         running: (GlobalStates.mediaControlsOpen ||
             (GlobalStates.screenLocked && Config.options.lock.centerClock && !Config.options.lock.showWidgets) ||
-            (Config.options.island.enabled && Config.options.island.visualizer && ["prism_blade", "glacier", "polar", "jade"].includes(Config.options.island.style)) ||
+            (Config.options.island.enabled && Config.options.island.visualizer && Config.options.island.style === "sonar") ||
             GlobalStates.sidebarRightOpen ||
             (GlobalStates.sidebarLeftOpen && !GlobalStates.mediaLyricsVisible) ||
             GlobalStates.equalizerOpen ||

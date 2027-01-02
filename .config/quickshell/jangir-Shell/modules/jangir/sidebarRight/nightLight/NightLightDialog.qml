@@ -15,11 +15,12 @@ import Quickshell.Hyprland
 WindowDialog {
     id: root
     cardAccent: Island.Theme.controlAccent(2)
-    cardRadius: Math.min(30, (Island.Theme.panelSkin?.radius ?? 18) + 6)
+    cardRadius: Island.Theme.dialogRadius
     backgroundWidth: Math.min(416, Math.max(1, width - 16))
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
-    backgroundHeight: 700
+    resizeWhileOpen: true
+    backgroundHeight: Island.Theme.dialogCompact ? 634 : 700
 
     IslandDialogHeading {
         icon: "nightlight"
@@ -28,18 +29,20 @@ WindowDialog {
     }
     WindowDialogSeparator {
         color: Qt.alpha(root.cardAccent, 0.20)
-        Layout.topMargin: -22
+        Layout.topMargin: -8
         Layout.leftMargin: 0
         Layout.rightMargin: 0
     }
-    
+
     WindowDialogSectionHeader {
-        text: Translation.tr("Night Light")
+        text: Translation.tr("Night Light") + (Island.Theme.dialogStyle === "signal" ? "  ·  " + temperatureSlider.tooltipContent : "")
         Layout.bottomMargin: -10
     }
 
     GroupedList {
-        itemVerticalPadding: 16
+        bigRadius: Island.Theme.dialogCards ? 20 : 6
+        smallRadius: Island.Theme.dialogCards ? 8 : 2
+        itemVerticalPadding: Island.Theme.dialogCompact ? 9 : 16
         bgcolor: Qt.alpha(root.cardAccent, 0.09)
         ConfigSwitch {
             Layout.topMargin: -2
@@ -64,8 +67,8 @@ WindowDialog {
         }
 
         WindowDialogSlider {
-            Layout.topMargin: -2    
-            text: Translation.tr("")
+            id: temperatureSlider
+            Layout.topMargin: -2
             from: 6500
             to: 1200
             stopIndicatorValues: [5000, to]
@@ -82,10 +85,12 @@ WindowDialog {
     }
 
     GroupedList {
-        itemVerticalPadding: 16
+        bigRadius: Island.Theme.dialogCards ? 20 : 6
+        smallRadius: Island.Theme.dialogCards ? 8 : 2
+        itemVerticalPadding: Island.Theme.dialogCompact ? 9 : 16
         bgcolor: Qt.alpha(root.cardAccent, 0.09)
         ConfigSwitch {
-            Layout.topMargin: -2  
+            Layout.topMargin: -2
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "filter"
             text: Translation.tr("Content adjustment")
@@ -100,7 +105,7 @@ WindowDialog {
         }
 
         ConfigSwitch {
-            Layout.topMargin: -2  
+            Layout.topMargin: -2
             iconSize: Appearance.font.pixelSize.larger
             buttonIcon: "light_mode"
             text: Translation.tr("Brightness adjustment")
@@ -115,15 +120,18 @@ WindowDialog {
     }
 
     WindowDialogSectionHeader {
-        text: Translation.tr("Brightness")
+        text: Translation.tr("Brightness") + (Island.Theme.dialogStyle === "signal" ? "  ·  " + brightnessSlider.tooltipContent : "")
         Layout.bottomMargin: -10
     }
 
     GroupedList {
-        itemVerticalPadding: 16
+        bigRadius: Island.Theme.dialogCards ? 20 : 6
+        smallRadius: Island.Theme.dialogCards ? 8 : 2
+        itemVerticalPadding: Island.Theme.dialogCompact ? 9 : 16
         bgcolor: Qt.alpha(root.cardAccent, 0.09)
 
         WindowDialogSlider {
+            id: brightnessSlider
             Layout.topMargin: -2
             value: root.brightnessMonitor.brightness
             onMoved: root.brightnessMonitor.setBrightness(value)
@@ -131,21 +139,24 @@ WindowDialog {
     }
 
     WindowDialogSectionHeader {
-        text: Translation.tr("Gamma")
+        text: Translation.tr("Gamma") + (Island.Theme.dialogStyle === "signal" ? "  ·  " + gammaSlider.tooltipContent : "")
         Layout.bottomMargin: -10
     }
 
     GroupedList {
-        itemVerticalPadding: 16
+        bigRadius: Island.Theme.dialogCards ? 20 : 6
+        smallRadius: Island.Theme.dialogCards ? 8 : 2
+        itemVerticalPadding: Island.Theme.dialogCompact ? 9 : 16
         bgcolor: Qt.alpha(root.cardAccent, 0.09)
         WindowDialogSlider {
+            id: gammaSlider
             from: Hyprsunset.gammaLowerLimit / 100
             value: Hyprsunset.gamma / 100
             onMoved: Hyprsunset.setGamma(value * 100)
             tooltipContent: `${Math.round(value * 100)}%`
         }
     }
-    
+
     WindowDialogButtonRow {
         Layout.fillWidth: true
 
@@ -158,7 +169,7 @@ WindowDialog {
             colBackgroundHover: Qt.lighter(root.cardAccent, 1.08)
             colRipple: Qt.darker(root.cardAccent, 1.12)
             colText: Island.Theme.panelInk
-            buttonRadius: Math.min(18, Island.Theme.panelSkin?.radius ?? 18)
+            buttonRadius: Island.Theme.dialogCards ? 18 : 6
             buttonText: Translation.tr("Done")
             onClicked: root.dismiss()
         }

@@ -26,12 +26,12 @@ IslandDeviceRow {
         }
         spacing: 10
 
-        MaterialSymbol {
-            text: root.isActive ? "vpn_lock" : "vpn_key"
-            iconSize: Appearance.font.pixelSize.larger
-            color: root.active ? root.statusInk : Appearance.colors.colOnSurfaceVariant
+        IslandDeviceIcon {
+            selected: root.active
+            accent: root.accent
+            ink: root.statusInk
+            symbol: root.isActive ? "vpn_lock" : "vpn_key"
         }
-
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 0
@@ -45,6 +45,9 @@ IslandDeviceRow {
                 color: Appearance.colors.colOnSurfaceVariant
             }
             StyledText {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
+                visible: !root.compact || root.isActive
                 text: (root.profile.type === "wireguard" ? "WireGuard" : "OpenVPN") + (root.isActive ? " • " + Translation.tr("Connected") : "")
                 font.pixelSize: Appearance.font.pixelSize.smaller
                 color: Appearance.colors.colSubtext
@@ -53,7 +56,7 @@ IslandDeviceRow {
 
         MaterialSymbol {
             visible: root.isActive && !root.confirmingDelete
-            text: "check"
+            text: root.cards ? "verified" : "check"
             iconSize: Appearance.font.pixelSize.larger
             color: Appearance.colors.colOnSurfaceVariant
         }

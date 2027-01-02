@@ -1,8 +1,10 @@
 <div align="center">
 
+![Jangir Shell • Silk Braid, Starfall and Resonance motion previews](docs/images/rails.webp)
+
 # Jangir Shell
 
-**Arch Linux　 /　 Hyprland　 /　 Quickshell**
+A Hyprland desktop for **Arch Linux** with a Quickshell island, a ten-band music player and live workspace previews.
 
 ![Twilight desktop with a mountain skyline, calendar and audio visualizer](docs/images/twilight.webp)
 
@@ -10,22 +12,33 @@
 
 </div>
 
+## Start here
+
+| I want to… | Where to start |
+| --- | --- |
+| Try the desktop | [Install on Arch](#install) from a regular user account. Run `./install.sh --check` to test the profile in isolation first. |
+| Make it my own | Press **Super + I** and search for **Island**, **Player style** or **Overview**. |
+| Keep my current setup | [Review the managed files](install-paths.txt) and save the backup path printed during installation. |
+
 ## Customize
 
 Press **Super + I** to open Settings. Search for the labels below to jump to a control.
 
 | Area | Try this |
 | --- | --- |
-| Interface → Launcher and clipboard | Choose Grid, Spotlight, List or Compact for apps. Keep clipboard history in a right-side Journal, a bottom strip of Cards, a Compact list or Classic view. Each panel has six motion options, including Instant. |
-| Interface → Overview | **Super + Tab** opens a gallery with live previews. Choose Niri Like for a vertical workspace timeline. Drag a preview to move a window. |
+| Interface → Launcher and clipboard | **Super + D** searches apps and **Super + V** opens clipboard history. Set their layouts and opening animations independently. |
+| Interface → Overview | **Super + Tab** shows your workspaces. Try Atlas, adjust its size and lock its position. |
 | Hyprland → Animations | Pick a preset, adjust window duration and drag the two Bézier handles. Reset restores preset timing. Workspaces keep their horizontal transitions. |
-| Island | Choose a bar and control panel layout. Tune the island animation independently of desktop windows. |
+| Island | Start with Aurora Glass, Glacier Glass, Sunset Glass or Moonstone Glass. For motion inside the bar, try Silk Braid, Starfall or Resonance, shown above. |
+| Controls | **Super + N** opens the panel. Switch between Keycaps, Ribbon and Console, then pick colors and a border animation separately. |
+| Notifications | Route alerts to the island or keep separate popups. Customize volume and brightness indicators in Island settings. |
+| Interface | Try the Ember dashboard, Coverflow wallpaper picker and Orbit session menu. |
 | Desktop | Position widgets on a nine-point grid or use free placement. Adjust glass intensity, transparency and blur. Vesper can pick its own clock color from the wallpaper. |
 | Sound | **Super + A** opens the player. Adjust the ten-band EQ, try Room, Studio or Hall, then save your mix. |
 
 ## Gallery
 
-Some captures show earlier panel layouts. The controls above describe the current release.
+The header and Aurora player are Qt previews rendered with sample data. Desktop captures below include earlier layouts.
 
 ### Inside the island
 
@@ -34,7 +47,7 @@ Press **Super + N** for controls. Tap the coffee cup to keep the screen awake du
 | Quick controls | Planner |
 | :---: | :---: |
 | ![Island quick controls](docs/images/controls.webp) | ![Media controls and monthly calendar](docs/images/planner.webp) |
-| Choose Lagoon, Rose Quartz, Graphite or Follow island in **Settings → Island → Control panel style**. | Check the calendar and manage tasks in the Planner tab. |
+| Try **Control panel colors → Match wallpaper** or choose a fixed palette. | Check the calendar and manage tasks in the Planner tab. |
 
 | Storage cleanup | Screen time |
 | :---: | :---: |
@@ -43,11 +56,11 @@ Press **Super + N** for controls. Tap the coffee cup to keep the screen awake du
 
 ### Music and equalizer
 
-Press **Super + A** to open the player. The record spins during playback and an animated constellation follows the EQ curve. Drag the top handle to move the panel, or double-click it to reset its position.
+Press **Super + A** to open the player. Choose Vinyl, Studio, Aurora, Sunset or Glacier under **Player style**. Drag the handle to move the player and lock its position in Settings.
 
 | Now playing | Advanced mixer |
 | :---: | :---: |
-| ![Vinyl artwork, playback controls and ten EQ bands](docs/images/music-player.webp) | ![Advanced EQ with preamp and custom presets](docs/images/equalizer.webp) |
+| ![Aurora player with ten EQ bands and room presets](docs/images/music-player.webp) | ![Advanced EQ with preamp and custom presets](docs/images/equalizer.webp) |
 
 Choose one of eight presets or adjust the ten bands and press **Save**. Use the tune icon or **Super + Alt + A** to switch views. See the [audio setup guide](AUDIO.md).
 
@@ -69,15 +82,16 @@ The desktop below uses the Orbit clock and a different widget layout. Both deskt
 
 ## Install
 
-Start with **Arch Linux on x86_64**, working graphics drivers, internet access and a regular user with sudo access. This installs a desktop on an existing OS. My setup uses Hyprland 0.57.2 with Lua configuration and a custom Quickshell build. The installer uses Arch's Quickshell package on a fresh system. A clean installation with that package has not been verified.
+Start with **Arch Linux on x86_64**, working graphics drivers, internet access and a regular user with sudo access. This installs a desktop on an existing OS. The reference setup runs Hyprland 0.57.2 with Lua configuration and a custom Quickshell build. The installer uses Arch's Quickshell package on a fresh system. A clean installation with that package has not been verified.
 
 Save your work and run the following from a TTY or another desktop session. The installer replaces the managed configuration directories, including Hyprland and Fish. Review [the paths](install-paths.txt) first.
 
 ```bash
-sudo pacman -Syu --needed git
+sudo pacman -Syu --needed git python
 git clone --depth 1 https://github.com/rohitjangir80/Jangir-shell-Arch-.git jangir-Shell
 cd jangir-Shell
 ./install.sh --dry-run
+./install.sh --check
 ./install.sh
 ```
 
@@ -105,7 +119,9 @@ On supported ASUS laptops, install `asusctl` and `rog-control-center` and check 
 | Alt + R | Toggle Qalculate |
 | Super + D | Toggle the Quickshell app launcher |
 | Super + A | Open the music player and EQ |
-| Super + N | Open controls |
+| Super + N | Open controls and the notification inbox |
+| Super + O | Toggle the Iris system monitor (btop in Kitty) |
+| Super + B | Open Brave if installed, otherwise Firefox |
 | Super + Shift + W | Choose wallpaper |
 | Super + Alt + T | Screen Time |
 | Super + Alt + E | Toggle the same music panel |
@@ -158,7 +174,7 @@ The PDF reader uses Tidal Glass, a deep blue canvas and warm ivory paper. Press 
 
 ## Optional WARP panel
 
-If you already use Cloudflare’s `warp-cli`, run `qs -d -c warp-panel` to open the status and connection controls. The installer leaves WARP registration and network settings to you.
+If you already use Cloudflare’s `warp-cli`, toggle WARP beside Wi-Fi and Bluetooth in **Super + N**. You can also run `qs -d -c warp-panel` to open the status and connection controls. The installer leaves WARP registration and network settings to you.
 
 ## Optional browser styling
 
@@ -176,7 +192,7 @@ Press **Super + Shift + M** to open Cinejoy in a floating Brave app window or fo
 
 Press **Super + M** to show the vinyl player. Drag the track title to move it, double-click to reset, or right-click to switch to full controls. Right-click the full player's handle to return. Click the lyrics icon for synced lyrics when available. Position and display mode are saved in `~/.config/jangir-media/position.ini`.
 
-**Super + /** lists named shortcuts. **Super + J** toggles the island, **Ctrl + Super + P** opens settings, and **Ctrl + Alt + Delete** opens the session menu. **Super + Shift + B** selects the previous track. Use **Super + A** or **Super + O** for the left sidebar. **Super + Alt + B** opens battery usage. **Alt + X** launches WhatsApp Web in Brave.
+**Super + /** lists named shortcuts. **Super + J** toggles the island, **Ctrl + Super + P** opens settings, and **Ctrl + Alt + Delete** opens the session menu. **Super + Shift + B** selects the previous track. Use **Super + A** for music and **Super + O** for system monitoring. **Super + Alt + B** opens battery usage. **Alt + X** launches WhatsApp Web in Brave.
 
 ### Optional BitChord theme
 

@@ -12,7 +12,7 @@ import Qt.labs.folderlistmodel
 WindowDialog {
     id: root
     cardAccent: Island.Theme.controlAccent(0)
-    cardRadius: Math.min(30, (Island.Theme.panelSkin?.radius ?? 18) + 6)
+    cardRadius: Island.Theme.dialogRadius
     backgroundWidth: Math.min(416, Math.max(1, width - 16))
     backgroundHeight: 400
 
@@ -24,6 +24,7 @@ WindowDialog {
     }
 
     IslandDialogHeading {
+        itemCount: grid.count
         icon: "interests"
         accent: root.cardAccent
         text: "Select icon"
@@ -31,7 +32,7 @@ WindowDialog {
 
     WindowDialogSeparator {
         color: Qt.alpha(root.cardAccent, 0.20)
-        Layout.topMargin: -22
+        Layout.topMargin: -8
         Layout.leftMargin: 0
         Layout.rightMargin: 0
     }
@@ -41,20 +42,27 @@ WindowDialog {
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
-        cellWidth: 70
-        cellHeight: 70
+        cellWidth: width / (Island.Theme.dialogCompact ? 7 : Island.Theme.dialogCards ? 4 : 5)
+        cellHeight: Island.Theme.dialogCompact ? 48 : Island.Theme.dialogCards ? 80 : 66
         model: folderModel
 
         delegate: Item {
             id: delegateItem
             required property var modelData
-            width: 70
-            height: 70
+            width: grid.cellWidth
+            height: grid.cellHeight
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 3
+                radius: Island.Theme.dialogCards ? 18 : 5
+                color: Island.Theme.dialogCards ? Island.Theme.tile : "transparent"
+                border.color: Island.Theme.dialogStyle === "signal" ? Qt.alpha(root.cardAccent, 0.35) : "transparent"
+            }
 
             CustomIcon {
                 anchors.centerIn: parent
-                width: 36
-                height: 36
+                width: Island.Theme.dialogCompact ? 26 : 36
+                height: width
                 source: delegateItem.modelData.fileName
                 colorize: Config.options.custom.colorizeIcon
                 color: Appearance.colors.colOnLayer0
@@ -102,6 +110,9 @@ WindowDialog {
         }
 
         DialogButton {
+            colBackground: root.cardAccent
+            colText: Island.Theme.panelInk
+            buttonRadius: Island.Theme.dialogCards ? 18 : 6
             buttonText: "Done"
             onClicked: root.dismiss()
         }

@@ -31,11 +31,11 @@ AbstractQuickPanel {
                 root.openBluetoothDialog();
             }
         }
+        CloudflareWarp {}
         NightLight {}
         LiveWallpaperToggle {}
         GameMode {}
         IdleInhibitor {}
         EasyEffectsToggle {}
-        CloudflareWarp {}
     }
 }

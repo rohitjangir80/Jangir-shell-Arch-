@@ -1,4 +1,5 @@
 import qs
+import qs.modules.island as Island
 import qs.modules.common
 import qs.modules.common.widgets
 import qs.services
@@ -10,6 +11,7 @@ IslandDeviceRow {
     tone: 0
     id: root
     required property WifiAccessPoint wifiNetwork
+    readonly property int strength: Math.round(wifiNetwork?.strength ?? 0)
     enabled: !(Network.wifiConnectTarget === root.wifiNetwork && !wifiNetwork?.active)
 
     active: (wifiNetwork?.askingPassword || wifiNetwork?.active) ?? false
@@ -30,22 +32,37 @@ IslandDeviceRow {
         RowLayout {
             // Name
             spacing: 10
-            MaterialSymbol {
-                iconSize: Appearance.font.pixelSize.larger
-                property int strength: root.wifiNetwork?.strength ?? 0
-                text: strength > 80 ? "signal_wifi_4_bar" : strength > 60 ? "network_wifi_3_bar" : strength > 40 ? "network_wifi_2_bar" : strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
-                color: root.active ? root.statusInk : Appearance.colors.colOnSurfaceVariant
+            IslandDeviceIcon {
+                selected: root.active
+                accent: root.accent
+                ink: root.statusInk
+                symbol: root.strength > 80 ? "signal_wifi_4_bar" : root.strength > 60 ? "network_wifi_3_bar" : root.strength > 40 ? "network_wifi_2_bar" : root.strength > 20 ? "network_wifi_1_bar" : "signal_wifi_0_bar"
             }
-            StyledText {
+            ColumnLayout {
                 Layout.fillWidth: true
-                color: Appearance.colors.colOnSurfaceVariant
-                font.weight: root.active ? Font.DemiBold : Font.Medium
-                elide: Text.ElideRight
-                text: root.wifiNetwork?.ssid ?? Translation.tr("Unknown")
-                textFormat: Text.PlainText
+                spacing: 2
+                StyledText {
+                    Layout.fillWidth: true
+                    color: Appearance.colors.colOnSurface
+                    font.weight: root.active ? Font.DemiBold : Font.Medium
+                    elide: Text.ElideRight
+                    text: root.wifiNetwork?.ssid || Translation.tr("Unknown")
+                    textFormat: Text.PlainText
+                }
+                StyledText {
+                    visible: root.cards
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                    font.pixelSize: 12
+                    color: root.active ? root.statusInk : Appearance.colors.colOnSurfaceVariant
+                    text: root.wifiNetwork?.active ? Translation.tr("Connected")
+                        : root.wifiNetwork?.askingPassword ? Translation.tr("Password required")
+                        : Network.wifiConnectTarget === root.wifiNetwork ? Translation.tr("Connecting…")
+                        : root.wifiNetwork?.isSecure ? Translation.tr("Secured") : Translation.tr("Open network")
+                }
             }
             StyledText {
-                text: Math.round(root.wifiNetwork?.strength ?? 0) + "%"
+                text: root.strength + "%"
                 color: root.active ? root.statusInk : Appearance.colors.colSubtext
                 font.pixelSize: 12
                 font.weight: Font.Medium
@@ -56,6 +73,11 @@ IslandDeviceRow {
                 iconSize: Appearance.font.pixelSize.larger
                 color: Appearance.colors.colOnSurfaceVariant
             }
+        }
+
+        IslandLevelMeter {
+            level: root.strength / 100
+            accent: root.statusInk
         }
 
         ColumnLayout { // Password

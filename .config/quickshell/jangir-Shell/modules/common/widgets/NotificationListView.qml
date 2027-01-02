@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import qs.modules.common.widgets
 import qs.services
+import qs.modules.common
 import QtQuick
 import Quickshell
 
@@ -9,7 +10,9 @@ StyledListView { // Scrollable window
     id: root
     property bool popup: false
 
-    spacing: popup ? 10 : 3
+    spacing: Config.options.island.notificationStyle === "timeline" ? 0
+        : Config.options.island.notificationStyle === "compact" ? 2
+        : popup ? 10 : Config.options.island.notificationStyle === "ticket" ? 7 : 3
     popin: !popup
 
     model: ScriptModel {

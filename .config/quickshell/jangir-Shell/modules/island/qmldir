@@ -9,3 +9,7 @@ IslandAction 1.0 IslandAction.qml
 ScreenTimePage 1.0 ScreenTimePage.qml
 CleanupPage 1.0 CleanupPage.qml
 AppLauncher 1.0 AppLauncher.qml
+WarpPage 1.0 WarpPage.qml
+WaveRail 1.0 WaveRail.qml
+IslandMeter 1.0 IslandMeter.qml
+InnerMotion 1.0 InnerMotion.qml

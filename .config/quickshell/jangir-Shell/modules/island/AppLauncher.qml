@@ -16,12 +16,15 @@ PanelWindow {
     readonly property bool opened: GlobalStates.appsOpen
     readonly property string motion: Config.options.search.launcherMotion
     readonly property string layoutMode: Config.options.search.launcherStyle
-    readonly property bool grid: layoutMode === "grid"
+    readonly property bool bento: layoutMode === "bento"
+    readonly property bool shelf: layoutMode === "shelf"
+    readonly property bool grid: layoutMode === "grid" || shelf
     readonly property bool spotlight: layoutMode === "spotlight" && width > 640
     readonly property bool compact: layoutMode === "compact"
+    readonly property bool staggering: motion === "cascade" && reveal < 1
     property real reveal: opened ? 1 : 0
     Behavior on reveal {
-        NumberAnimation { duration: win.motion === "instant" ? 0 : win.opened ? 340 : 185; easing.type: win.opened ? Easing.OutQuart : Easing.InCubic }
+        NumberAnimation { duration: win.motion === "instant" ? 0 : win.motion === "cascade" ? (win.opened ? 460 : 260) : win.opened ? 340 : 185; easing.type: win.motion === "cascade" ? Easing.InOutQuad : win.opened ? Easing.OutQuart : Easing.InCubic }
     }
     visible: opened || reveal > 0
     screen: Quickshell.screens.find(s => s.name === Hyprland.focusedMonitor?.name) ?? Quickshell.screens[0]
@@ -90,7 +93,9 @@ PanelWindow {
         readonly property color tint: Theme.launcherAccent
         readonly property color accent: Theme.launcherEnd
         property real phase: 0
-        fragmentShader: Qt.resolvedUrl("orbit.frag.qsb")
+        readonly property real mode: 0
+        readonly property real frost: 0
+        fragmentShader: Qt.resolvedUrl("island-border.frag.qsb")
         UniformAnimator {
             target: orbit
             uniform: "phase"
@@ -103,20 +108,29 @@ PanelWindow {
     }
     Rectangle {
         id: card
-        anchors.centerIn: parent
-        width: Math.min(win.grid ? 586 : win.spotlight ? 680 : win.compact ? 386 : 456,parent.width-32)
-        height: Math.min(win.grid ? 510 : win.compact ? 362 : 442,parent.height-32)
+        x: launcherGrip.panelX
+        y: launcherGrip.panelY
+        Widgets.PanelGrip {
+            id: launcherGrip
+            panel: card
+            panelKey: "launcher"
+            tint: Theme.launcherAccent
+            height: 11
+        }
+        width: Math.min(win.shelf ? 760 : win.bento ? 650 : win.grid ? 586 : win.spotlight ? 680 : win.compact ? 386 : 456,parent.width-32)
+        height: Math.min(win.shelf ? 242 : win.bento ? 478 : win.grid ? 510 : win.compact ? 362 : 442,parent.height-32)
         radius: 24
         transform: [
             Rotation {
-                origin.x: card.width/2; origin.y: 0
-                axis { x: 1; y: 0; z: 0 }
-                angle: win.motion === "fold" ? -68*(1-win.reveal) : 0
+                origin.x: win.motion === "page" ? 0 : card.width/2
+                origin.y: win.motion === "page" ? card.height/2 : 0
+                axis { x: win.motion === "page" ? 0 : 1; y: win.motion === "page" ? 1 : 0; z: 0 }
+                angle: win.motion === "page" ? 72*(1-win.reveal) : win.motion === "fold" ? -68*(1-win.reveal) : 0
             },
             Scale {
                 origin.x: card.width/2; origin.y: card.height/2
                 xScale: win.motion === "bloom" ? 0.68+0.32*win.reveal : win.motion === "fold" ? 0.9+0.1*win.reveal : 1
-                yScale: xScale
+                yScale: win.motion === "curtain" ? 0.025 + 0.975*win.reveal : xScale
             },
             Translate {
                 x: win.motion === "glide" ? -145*(1-win.reveal) : 0
@@ -149,11 +163,11 @@ PanelWindow {
                 Label { visible: !input.text; text: "Search applications"; font.pixelSize: 17; color: Theme.muted }
                 onTextChanged: { list.currentIndex = 0; list.positionViewAtBeginning() }
                 Keys.onEscapePressed: GlobalStates.appsOpen = false
-                Keys.onDownPressed: list.moveCurrentIndexDown()
-                Keys.onUpPressed: list.moveCurrentIndexUp()
+                Keys.onDownPressed: win.shelf ? list.moveCurrentIndexRight() : list.moveCurrentIndexDown()
+                Keys.onUpPressed: win.shelf ? list.moveCurrentIndexLeft() : list.moveCurrentIndexUp()
                 Keys.onTabPressed: list.currentIndex = (list.currentIndex+1)%Math.max(1,list.count)
-                Keys.onLeftPressed: event => { if (win.grid && !input.text) { list.moveCurrentIndexLeft() } else { event.accepted=false } }
-                Keys.onRightPressed: event => { if (win.grid && !input.text) { list.moveCurrentIndexRight() } else { event.accepted=false } }
+                Keys.onLeftPressed: event => { if ((win.grid || win.bento) && !input.text) { list.moveCurrentIndexLeft() } else { event.accepted=false } }
+                Keys.onRightPressed: event => { if ((win.grid || win.bento) && !input.text) { list.moveCurrentIndexRight() } else { event.accepted=false } }
                 onAccepted: win.launch(win.results[Math.max(0,list.currentIndex)])
             }
             Rectangle {
@@ -184,11 +198,21 @@ PanelWindow {
         GridView {
             id: list
             x: win.spotlight ? 222 : 11; y: 94; width: parent.width-x-11; height: parent.height-130
-            cellWidth: win.grid ? Math.floor(width/Math.max(1,Math.floor(width/105))) : width
-            cellHeight: win.grid ? 94 : win.compact ? 38 : 52
+            flow: win.shelf ? GridView.FlowTopToBottom : GridView.FlowLeftToRight
+            cellWidth: win.shelf ? 104 : win.bento ? Math.floor(width/(width >= 490 ? 2 : 1)) : win.grid ? Math.floor(width/Math.max(1,Math.floor(width/105))) : width
+            cellHeight: win.shelf ? height : win.bento ? 86 : win.grid ? 94 : win.compact ? 38 : 52
             clip: true; model: win.results; keyNavigationWraps: true
             highlightMoveDuration: 135
+            WheelHandler {
+                enabled: win.shelf
+                onWheel: event => {
+                    const delta = event.angleDelta.y || event.angleDelta.x
+                    if (delta > 0) list.moveCurrentIndexLeft()
+                    else if (delta < 0) list.moveCurrentIndexRight()
+                }
+            }
             highlight: Rectangle {
+                visible: !win.bento && !win.shelf && !win.staggering
                 radius: 15
                 gradient: Gradient {
                     orientation: Gradient.Horizontal
@@ -205,25 +229,53 @@ PanelWindow {
                 required property int index
                 width: list.cellWidth; height: list.cellHeight; radius: 15
                 readonly property bool active: GridView.isCurrentItem
+                readonly property real entrance: win.staggering ? Math.max(0, Math.min(1, (win.reveal - Math.min(index, 9)*0.052)/0.53)) : 1
+                opacity: entrance
+                transform: Translate { y: 26*(1-row.entrance) }
+                readonly property color tint: index % 3 === 1 ? Theme.launcherEnd : index % 3 === 2 ? Theme.secondary : Theme.launcherAccent
                 color: !active && hover.hovered ? Theme.tile : "transparent"
+                Rectangle {
+                    visible: win.bento
+                    anchors.fill: parent; anchors.margins: 4
+                    radius: 19
+                    color: Theme.alpha(row.tint,row.active ? 0.22 : 0.075)
+                    border.color: Theme.alpha(row.tint,row.active ? 0.85 : 0.15)
+                    Behavior on color { ColorAnimation { duration: 160 } }
+                    Rectangle {
+                        x: 10; anchors.verticalCenter: parent.verticalCenter
+                        width: 54; height: 54; radius: 17; color: Theme.alpha(row.tint,0.15)
+                    }
+                }
+                Rectangle {
+                    visible: win.shelf
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    y: row.active ? 2 : 12
+                    width: 68; height: width; radius: 34
+                    color: Theme.alpha(row.tint,row.active ? 0.26 : 0.08)
+                    border.color: Theme.alpha(row.tint,row.active ? 0.9 : 0.16)
+                    Behavior on y { NumberAnimation { duration: 175; easing.type: Easing.OutCubic } }
+                }
                 Behavior on color { ColorAnimation { duration: 110 } }
                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                 TapHandler { onTapped: win.launch(row.modelData) }
                 IconImage {
-                    x: win.grid ? (parent.width-width)/2 : 16; y: win.grid ? 12 : (parent.height-height)/2; implicitSize: win.grid ? 45 : win.compact ? 23 : 32
+                    x: win.grid ? (parent.width-width)/2 : win.bento ? 22 : 16
+                    y: win.shelf ? (row.active ? 15 : 25) : win.grid ? 12 : (parent.height-height)/2
+                    Behavior on y { NumberAnimation { duration: 175; easing.type: Easing.OutCubic } }
+                    implicitSize: win.shelf ? 42 : win.bento ? 38 : win.grid ? 45 : win.compact ? 23 : 32
                     scale: row.active || hover.hovered ? 1.09 : 1
                     Behavior on scale { NumberAnimation { duration: 165; easing.type: Easing.OutBack } }
                     source: SystemAppearance.iconPath(row.modelData.icon || "application-x-executable","application-x-executable")
                 }
                 Column {
-                    x: win.grid ? 5 : win.compact ? 48 : 57; width: parent.width-(win.grid ? 10 : 101); y: win.grid ? 65 : (parent.height-height)/2; spacing: 2
+                    x: win.grid ? 5 : win.bento ? 80 : win.compact ? 48 : 57; width: parent.width-(win.grid ? 10 : win.bento ? 122 : 101); y: win.shelf ? 86 : win.grid ? 65 : (parent.height-height)/2; spacing: 2
                     Label { width: parent.width; text: row.modelData.name; horizontalAlignment: win.grid ? Text.AlignHCenter : Text.AlignLeft; font.pixelSize: win.grid ? 12 : win.compact ? 14 : 16; font.weight: Font.Medium }
                     Label { width: parent.width; text: row.modelData.genericName || ""; visible: !win.grid && !win.compact && !!text && text !== row.modelData.name; color: Theme.alpha(Theme.foreground,0.68); font.pixelSize: 11 }
                 }
                 Widgets.MaterialSymbol { opacity: row.active && !win.grid ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 125 } } text: "keyboard_return"; iconSize: 21; color: Theme.launcherAccent; anchors.right: parent.right; anchors.rightMargin: 18; anchors.verticalCenter: parent.verticalCenter }
             }
         }
-        Label { x: 23; font.pixelSize: 12; y: parent.height-26; text: "↑  ↓   Navigate"; color: Theme.muted }
+        Label { x: 23; font.pixelSize: 12; y: parent.height-26; text: win.shelf ? "←  →   Browse" : "↑  ↓   Navigate"; color: Theme.muted }
         Label { anchors.right: parent.right; anchors.rightMargin: 23; font.pixelSize: 12; y: parent.height-26; text: "Enter   Open"; color: Theme.muted }
     }
 }

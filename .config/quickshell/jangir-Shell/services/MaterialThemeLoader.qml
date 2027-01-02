@@ -21,7 +21,19 @@ Singleton {
     }
 
     function applyColors(fileContent) {
-        const json = JSON.parse(fileContent)
+        let json
+        try {
+            json = JSON.parse(fileContent)
+        } catch (error) {
+            retryRead()
+            return
+        }
+        if (!json || typeof json.background !== "string") {
+            retryRead()
+            return
+        }
+        delayedFileRead.stop()
+        retries = 0
         for (const key in json) {
             if (json.hasOwnProperty(key)) {
                 // Convert snake_case to CamelCase
@@ -61,28 +73,40 @@ Singleton {
         }
     }
 
+    // Matugen can replace the palette while the watcher is reading it.
+    // Keep the last good colors until the replacement has finished loading.
+    property int retries: 0
+    function retryRead() {
+        if (!filePath) return
+        if (retries >= 3) {
+            console.warn("Could not load palette", filePath)
+            resetFilePathNextTime()
+            return
+        }
+        retries++
+        delayedFileRead.restart()
+    }
+
     Timer {
         id: delayedFileRead
-        interval: Config.options?.hacks?.arbitraryRaceConditionDelay ?? 100
-        repeat: false
-        running: false
-        onTriggered: {
-            root.applyColors(themeFileView.text())
-        }
+        interval: Math.max(100, Config.options?.hacks?.arbitraryRaceConditionDelay ?? 100)
+        onTriggered: themeFileView.reload()
     }
 
     FileView {
         id: themeFileView
-        path: Qt.resolvedUrl(root.filePath)
+        path: root.filePath ? Qt.resolvedUrl(root.filePath) : ""
         watchChanges: true
+        printErrors: false
+        onPathChanged: {
+            delayedFileRead.stop()
+            root.retries = 0
+        }
         onFileChanged: {
-            this.reload()
-            delayedFileRead.start()
+            root.retries = 0
+            delayedFileRead.restart()
         }
-        onLoadedChanged: {
-            const fileContent = themeFileView.text()
-            root.applyColors(fileContent)
-        }
-        onLoadFailed: root.resetFilePathNextTime();
+        onLoaded: root.applyColors(text())
+        onLoadFailed: root.retryRead()
     }
 }

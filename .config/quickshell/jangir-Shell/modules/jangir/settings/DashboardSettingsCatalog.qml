@@ -1,10 +1,21 @@
 import QtQuick
+import "../../common/PanelStyles.js" as PanelStyles
 import Quickshell
 import qs
 import qs.services
 import qs.modules.common
 
 QtObject {
+    function islandMeter(key) {
+        return { type: "select", get: () => Config.options.island[key],
+            set: v => { Config.options.island[key] = v }, options: [
+                { displayName: "Classic", value: "classic" },
+                { displayName: "Soundwave", value: "wave" },
+                { displayName: "Dial", value: "dial" },
+                { displayName: "Equalizer", value: "blocks" }
+            ] }
+    }
+
     function hyprToggle(key) {
         return { type: "switch", get: () => Boolean(HyprlandOptions.get(key, false)), set: v => HyprlandOptions.apply(key, v) };
     }
@@ -143,28 +154,83 @@ QtObject {
         "hyprland:opt:cursor:warp_on_change_workspace": hyprSelect("cursor:warp_on_change_workspace", 0, [{ displayName: Translation.tr("Off"), icon: "block", value: 0 }, { displayName: Translation.tr("On"), icon: "check_circle", value: 1 }, { displayName: Translation.tr("Force"), icon: "bolt", value: 2 }]),
     })
 
+    readonly property var borderAnimations: [
+        { displayName: "Prism", value: "prism" },
+        { displayName: "Eclipse", value: "eclipse" },
+        { displayName: "Silk", value: "silk" },
+        { displayName: "Twin sweep", value: "twin" },
+        { displayName: "Pulse dashes", value: "dashes" },
+        { displayName: "Fireflies · floating sparks", value: "fireflies" },
+        { displayName: "Marquee · chasing dots", value: "marquee" },
+        { displayName: "Tide · flowing ribbons", value: "tide" },
+        { displayName: "Orbit Glow", value: "orbit" },
+        { displayName: "Rail", value: "rail" },
+        { displayName: "Heartbeat", value: "pulse" },
+        { displayName: "Twin Comets", value: "comets" }
+    ]
+
     readonly property var custom: ({
+        "island:volumeStyle": islandMeter("volumeStyle"),
+        "island:brightnessStyle": islandMeter("brightnessStyle"),
+        "island:notificationLocation": { type: "select", get: () => Config.options.island.notificationLocation,
+            set: v => { Config.options.island.notificationLocation = v }, options: [
+                { displayName: "Island", value: "island" },
+                { displayName: "Desktop popup", value: "desktop" }
+            ] },
+        "island:notificationStyle": { type: "select", get: () => Config.options.island.notificationStyle,
+            set: v => { Config.options.island.notificationStyle = v }, options: [
+                { displayName: "Classic", value: "classic" },
+                { displayName: "Ticket", value: "ticket" },
+                { displayName: "Timeline", value: "timeline" },
+                { displayName: "Compact", value: "compact" }
+            ] },
         "island:autoHide": { type: "switch", get: () => Config.options.island.autoHide, set: v => { Config.options.island.autoHide = v; } },
         "island:enabled": { type: "switch", get: () => Config.options.island.enabled, set: v => { Config.options.island.enabled = v; } },
-        "island:style": { type: "select", get: () => Config.options.island.style, set: v => { Config.options.island.style = v; }, options: [{ displayName: "Prism Blade", value: "prism_blade" }, { displayName: "Orbital", value: "orbital" }, { displayName: "Minimal Rail", value: "minimal_rail" },
-            { displayName: "Aurora Glass", value: "aurora_glass" },
-            { displayName: "Ember", value: "ember" },
-            { displayName: "Orchid", value: "orchid" },
-            { displayName: "Dune", value: "dune" },
-            { displayName: "Polar", value: "polar" },
-            { displayName: "Jade", value: "jade" },
-            { displayName: "Glacier", value: "glacier" }] },
-        "island:panelWallpaperColors": { type: "switch", get: () => Config.options.island.panelWallpaperColors, set: v => { Config.options.island.panelWallpaperColors = v; } },
-        "island:panelLayout": { type: "select", get: () => Config.options.island.panelLayout,
-            set: v => { Config.options.island.panelLayout = v }, options: [
-                {displayName: "Split · sliders left", value: "split"},
-                {displayName: "Duo · paired tiles", value: "duo"},
-                {displayName: "Dock · icon strip", value: "dock"},
-                {displayName: "Mosaic · featured pair", value: "mosaic"},
-                {displayName: "List · stacked controls", value: "list"},
-                {displayName: "Custom · saved order", value: "custom"}
+        "island:style": { type: "select", get: () => ["sonar", "sundial", "braid", "starfall", "resonance", "glacier", "sunset", "moonstone"].includes(Config.options.island.style) ? Config.options.island.style : "aurora_glass",
+            set: v => {
+                Config.options.island.style = v
+                if (["braid", "starfall", "resonance", "glacier", "sunset", "moonstone"].includes(v)) Config.options.island.animatedDots = true
+            }, options: [
+                { displayName: "Silk Braid", value: "braid" },
+                { displayName: "Starfall", value: "starfall" },
+                { displayName: "Resonance", value: "resonance" },
+                { displayName: "Aurora Glass", value: "aurora_glass" },
+                { displayName: "Glacier Glass", value: "glacier" },
+                { displayName: "Sunset Glass", value: "sunset" },
+                { displayName: "Moonstone Glass", value: "moonstone" },
+                { displayName: "Sonar", value: "sonar" },
+                { displayName: "Sundial", value: "sundial" }
             ] },
-        "island:panelStyle": { type: "select", get: () => Config.options.island.panelStyle, set: v => { Config.options.island.panelStyle = v; }, options: [
+        "island:panelTransparency": {
+            type: "slider", from: 0, to: 100, defaultValue: 24,
+            get: () => Config.options.island.panelTransparency,
+            set: v => { Config.options.island.panelTransparency = Math.round(v) },
+            reset: () => { Config.options.island.panelTransparency = 24 }
+        },
+        "island:panelBlur": { type: "switch", get: () => Config.options.island.panelBlur, set: v => { Config.options.island.panelBlur = v } },
+        "island:wifiStyle": { type: "select", get: () => Config.options.island.wifiStyle,
+            set: v => { Config.options.island.wifiStyle = v }, options: [
+                { displayName: "Cards · connection badges", value: "cards" },
+                { displayName: "Signal · segmented meters", value: "signal" },
+                { displayName: "Compact · slim rows", value: "compact" }
+            ] },
+        "island:panelLayout": { type: "select",
+            get: () => ["keycaps", "ribbon", "console"].includes(Config.options.island.panelLayout) ? Config.options.island.panelLayout : "custom",
+            set: v => { Config.options.island.panelLayout = v }, options: [
+                { displayName: "Custom · saved order", value: "custom" },
+                { displayName: "Keycaps", value: "keycaps" },
+                { displayName: "Ribbon", value: "ribbon" },
+                { displayName: "Console", value: "console" }
+            ] },
+        "island:panelBorder": { type: "select", get: () => Config.options.island.panelBorder,
+            set: v => { Config.options.island.panelBorder = v }, options: [
+                { displayName: "Follow Island", value: "follow" },
+                { displayName: "Off", value: "off" }
+            ].concat(borderAnimations) },
+        "island:panelStyle": { type: "select", get: () => Config.options.island.panelStyle, set: v => { Config.options.island.panelStyle = v }, options: [
+            { displayName: "Match wallpaper", value: "wallpaper" },
+            { displayName: "Peach Soda", value: "peach" },
+            { displayName: "Blue Hour", value: "bluehour" },
             { displayName: "Follow island", value: "follow" },
             { displayName: "Lagoon", value: "lagoon" },
             { displayName: "Rose Quartz", value: "rose" },
@@ -174,9 +240,29 @@ QtObject {
             { displayName: "Jade", value: "jade" },
             { displayName: "Graphite", value: "graphite" }
         ] },
+        "island:transitionStyle": { type: "select", get: () => Config.options.island.transitionStyle,
+            set: v => { Config.options.island.transitionStyle = v }, options: [
+                { displayName: "Spring · custom curve", value: "morph" },
+                { displayName: "Unfold · two stages", value: "unfold" },
+                { displayName: "Sweep · side reveal", value: "sweep" },
+                { displayName: "Cascade · falling tiles", value: "cascade" }
+            ] },
+        "island:edgeAnimation": { type: "select", get: () => Config.options.island.edgeAnimation,
+            set: v => {
+                Config.options.island.edgeAnimation = v
+                Config.options.island.orbitGlow = true
+            }, options: borderAnimations },
         "island:bottom": { type: "switch", get: () => Config.options.island.bottom, set: v => { Config.options.island.bottom = v; } },
         "island:reserve": { type: "switch", get: () => Config.options.island.reserve, set: v => { Config.options.island.reserve = v; } },
         "island:translucent": { type: "switch", get: () => Config.options.island.translucent, set: v => { Config.options.island.translucent = v; } },
+        "island:railMotion": { type: "select", get: () => Config.options.island.railMotion,
+            set: v => { Config.options.island.railMotion = v; Config.options.island.animatedDots = true }, options: [
+                { displayName: "Scanner", value: "scanner" },
+                { displayName: "Double helix", value: "helix" },
+                { displayName: "Dot stream", value: "stream" },
+                { displayName: "Ripple dots", value: "ripples" },
+                { displayName: "Wave bars", value: "waves" }
+            ] },
         "island:animatedDots": { type: "switch", get: () => Config.options.island.animatedDots, set: v => { Config.options.island.animatedDots = v; } },
         "island:orbitGlow": { type: "switch", get: () => Config.options.island.orbitGlow, set: v => { Config.options.island.orbitGlow = v; } },
         "island:visualizer": { type: "switch", get: () => Config.options.island.visualizer, set: v => { Config.options.island.visualizer = v; } },
@@ -226,6 +312,9 @@ QtObject {
         "desktop:Collage gap": { type: "spin", get: () => Config.options.background.collage.gap, set: v => { Config.options.background.collage.gap = v; }, from: 0, to: 80, stepSize: 2 },
         "desktop:Collage margin": { type: "spin", get: () => Config.options.background.collage.margin, set: v => { Config.options.background.collage.margin = v; }, from: 0, to: 120, stepSize: 2 },
         "desktop:Collage radius": { type: "spin", get: () => Config.options.background.collage.radius, set: v => { Config.options.background.collage.radius = v; }, from: 0, to: 80, stepSize: 2 },
+        "interface:Lock clock color": { type: "select", get: () => Config.options.lock.clockColor,
+            set: v => { Config.options.lock.clockColor = v },
+            options: ["","#ffffff","#171627","#89e9de","#ffb4ce","#fdce80","#b6adff"].map(v => ({value:v,color:v || "#fffaf7"})) },
         "desktop:Vesper color": { type: "select", get: () => Config.options.background.widgets.clock.vesperAuto ? "" : Config.options.background.widgets.clock.vesperColor,
             set: v => {
                 const clock = Config.options.background.widgets.clock
@@ -233,9 +322,18 @@ QtObject {
                 clock.vesperAuto = !v
             },
             options: ["","#ffffff","#171627","#89e9de","#ffb4ce","#fdce80","#b6adff"].map(v => ({value:v,color:v || "#fffaf7"})) },
+        "interface:panelTheme": { type: "select", get: () => Config.options.settings.panelTheme,
+            set: v => {
+                Config.options.settings.panelTheme = v
+                if (v === "Ember") Qt.callLater(() => { GlobalStates.dashboardPage = 0 })
+            },
+            options: PanelStyles.styles.map(s => ({displayName:s.name,value:s.name})) },
+        "interface:sessionStyle": { type: "select", get: () => Config.options.settings.sessionStyle,
+            set: v => { Config.options.settings.sessionStyle = v },
+            options: [{displayName:"Classic grid",value:"grid"}, {displayName:"Orbit",value:"orbit"}] },
         "interface:Picker style": { type: "select", get: () => Config.options.wallpaperSelector.pickerStyle,
             set: v => { Config.options.wallpaperSelector.pickerStyle = v },
-            options: ["Classic","Fan","Cinema","Ribbon","Stack"].map(v => ({displayName:v,value:v})) },
+            options: ["Classic","Fan","Cinema","Ribbon","Stack","Coverflow"].map(v => ({displayName:v,value:v})) },
         "desktop:Clock auto colors": { type: "switch", get: () => Config.options.background.widgets.clock.color === "", set: v => { Config.options.background.widgets.clock.color = v ? "" : "primary"; } },
         "desktop:Clock color": { type: "select", get: () => Config.options.background.widgets.clock.color, set: v => { Config.options.background.widgets.clock.color = v; }, get options() { return ["primary", "secondary", "tertiary", "primaryContainer", "secondaryContainer", "tertiaryContainer", "layer1", "layer0"].map(name => ({ value: name, color: Appearance.getColorFromName(name) })); } },
         "desktop:Daily clock variant": { type: "select", get: () => Config.options.background.widgets.clock.daily.variant, set: v => { Config.options.background.widgets.clock.daily.variant = v; }, options: [{ displayName: Translation.tr("Badge"), icon: "cookie", value: "badge" }, { displayName: Translation.tr("Morning"), icon: "wb_twilight", value: "morning" }, { displayName: Translation.tr("Script"), icon: "draw", value: "script" }, { displayName: Translation.tr("Bold"), icon: "format_bold", value: "bold" }] },
@@ -306,19 +404,51 @@ QtObject {
     readonly property var sections: [
         {
             page: Translation.tr("Island"), title: Translation.tr("Island panel"), icon: "nest_wifi_pro", cards: [
+                { type: "select", key: "island:transitionStyle", title: Translation.tr("Opening & closing animation"), icon: "animation", kw: "unfold spring cascade sweep reveal" },
                 { type: "motion", key: "island:motion", title: Translation.tr("Island animation"), icon: "animation", kw: "bounce spring motion cubic bezier timing curve speed easing duration" },
                 { type: "toggle", key: "island:enabled", title: Translation.tr("Show island"), icon: "nest_wifi_pro" },
+            ]
+        },
+        {
+            page: Translation.tr("Island"), title: Translation.tr("Indicators & notifications"), icon: "tune", cards: [
+                { type: "select", key: "island:volumeStyle", title: Translation.tr("Volume indicator"), icon: "volume_up", kw: "osd volume mute soundwave dial equalizer" },
+                { type: "select", key: "island:brightnessStyle", title: Translation.tr("Brightness indicator"), icon: "light_mode", kw: "osd display brightness soundwave dial equalizer" },
+                { type: "select", key: "island:notificationLocation", title: Translation.tr("Notification location"), icon: "picture_in_picture", kw: "desktop popup island position banner" },
+                { type: "select", key: "island:notificationStyle", title: Translation.tr("Notification style"), icon: "notifications", kw: "inbox popup ticket timeline compact" }
+            ]
+        },
+        {
+            page: Translation.tr("Island"), title: Translation.tr("Island & panel styles"), icon: "palette", cards: [
                 { type: "select", key: "island:style", title: Translation.tr("Island style"), icon: "palette" },
-                { type: "select", key: "island:panelLayout", title: Translation.tr("Control panel style"), icon: "dashboard_customize", kw: "placement layout split dock tiles list" },
+                { type: "select", key: "island:panelLayout", title: Translation.tr("Control panel style"), icon: "dashboard_customize", kw: "custom keycaps ribbon console" },
+                { type: "select", key: "island:panelBorder", title: Translation.tr("Control panel border animation"), icon: "border_style", kw: "silk twin sweep dashes glow" },
+                { type: "select", key: "island:wifiStyle", title: Translation.tr("Device & control dialog style"), icon: "devices", kw: "wifi wi-fi bluetooth audio microphone vpn night light icons networks dialog signal cards compact" },
                 { type: "select", key: "island:panelStyle", title: Translation.tr("Control panel colors"), icon: "palette" },
-                { type: "toggle", key: "island:panelWallpaperColors", title: Translation.tr("Match panel to wallpaper"), icon: "palette", kw: "control panel wallpaper colors automatic" },
+                { type: "slider", key: "island:panelTransparency", title: Translation.tr("Control panel transparency"), icon: "opacity", kw: "island glass background opacity" },
+                { type: "toggle", key: "island:panelBlur", title: Translation.tr("Control panel blur"), icon: "blur_on", kw: "island glass frost backdrop" },
+            ]
+        },
+        {
+            page: Translation.tr("Island"), title: Translation.tr("Placement"), icon: "vertical_align_bottom", cards: [
                 { type: "toggle", key: "island:bottom", title: Translation.tr("Place at bottom"), icon: "vertical_align_bottom" },
                 { type: "toggle", key: "island:autoHide", title: Translation.tr("Auto-hide island"), icon: "visibility_off" },
                 { type: "toggle", key: "island:reserve", title: Translation.tr("Reserve space when pinned"), icon: "space_bar" },
                 { type: "toggle", key: "island:translucent", title: Translation.tr("Translucent background"), icon: "opacity" },
+            ]
+        },
+        {
+            page: Translation.tr("Island"), title: Translation.tr("Edge animations"), icon: "animation", cards: [
+                { type: "select", key: "island:edgeAnimation", title: Translation.tr("Border animation"), icon: "animation", kw: "fireflies orbit glow rail heartbeat twin comets marquee dots tide" },
+                { type: "select", key: "island:railMotion", title: Translation.tr("Rail motion"), icon: "waves", kw: "stream ripple dots wave bars" },
                 { type: "toggle", key: "island:animatedDots", title: Translation.tr("Animated rail dots"), icon: "more_horiz" },
-                { type: "toggle", key: "island:orbitGlow", title: Translation.tr("Orbit glow"), icon: "auto_awesome" },
+                { type: "toggle", key: "island:orbitGlow", title: Translation.tr("Animate border"), icon: "auto_awesome" },
                 { type: "toggle", key: "island:visualizer", title: Translation.tr("Media visualizer"), icon: "graphic_eq" },
+            ]
+        },
+        {
+            page: Translation.tr("Interface"), title: Translation.tr("Panel styles"), icon: "dashboard_customize", cards: [
+                {type:"select", key:"interface:panelTheme", title:Translation.tr("Settings panel style"), icon:"dashboard", kw:"ember panel theme dashboard"},
+                {type:"select", key:"interface:sessionStyle", title:Translation.tr("Wlogout style"), icon:"power_settings_new", kw:"orbit session power logout shutdown"}
             ]
         },
         {
@@ -375,9 +505,23 @@ QtObject {
             ]
         },
         {
+            page: Translation.tr("Interface"), title: Translation.tr("Music panel"), icon: "album", cards: [
+                { type: "select", key: "interface:musicStyle", title: Translation.tr("Player style"), icon: "graphic_eq", kw: "super A left music sidebar vinyl studio aurora sunset glacier equalizer" },
+                { type: "select", key: "interface:musicMotion", title: Translation.tr("Open & close animation"), icon: "animation", kw: "music motion super A unfold drift spring hinge" },
+                { type: "select", key: "interface:musicBars", title: Translation.tr("Equalizer bars"), icon: "graphic_eq", kw: "music spectrum mirror steps off" },
+                { type: "toggle", key: "interface:musicStars", title: Translation.tr("Orbiting stars"), icon: "auto_awesome", kw: "music equalizer constellation animation" },
+                { type: "toggle", key: "interface:musicArtMotion", title: Translation.tr("Disc and album animation"), icon: "album", kw: "music cover rotation pulse zoom" },
+                { type: "toggle", key: "interface:musicLocked", title: Translation.tr("Lock music panel position"), icon: "lock", kw: "super A left music drag position" }
+            ]
+        },
+        {
             page: Translation.tr("Interface"), title: Translation.tr("Launcher and clipboard"), icon: "apps", cards: [
+                { type: "combo", key: "interface:launcherPosition", title: Translation.tr("Launcher position"), icon: "open_with", kw: "placement drag move launcher" },
+                { type: "toggle", key: "interface:launcherLocked", title: Translation.tr("Lock launcher position"), icon: "lock", kw: "placement drag move launcher" },
                 { type: "select", key: "interface:launcherStyle", title: Translation.tr("Launcher style"), icon: "apps", kw: "apps clipboard launcher motion style" },
                 { type: "select", key: "interface:launcherMotion", title: Translation.tr("Launcher animation"), icon: "animation", kw: "apps clipboard launcher motion style" },
+                { type: "combo", key: "interface:clipboardPosition", title: Translation.tr("Clipboard position"), icon: "open_with", kw: "placement drag move clipboard" },
+                { type: "toggle", key: "interface:clipboardLocked", title: Translation.tr("Lock clipboard position"), icon: "lock", kw: "placement drag move clipboard" },
                 { type: "select", key: "interface:clipboardStyle", title: Translation.tr("Clipboard style"), icon: "content_paste", kw: "apps clipboard launcher motion style" },
                 { type: "select", key: "interface:clipboardMotion", title: Translation.tr("Clipboard animation"), icon: "animation", kw: "apps clipboard launcher motion style" }
             ]
@@ -385,11 +529,12 @@ QtObject {
         {
             page: Translation.tr("Interface"), title: Translation.tr("Overview"), icon: "overview_key", cards: [
                 { type: "toggle", key: "interface:Overview/Enable", title: Translation.tr("Enable"), icon: "overview_key" },
+                { type: "toggle", key: "interface:Overview/Lock Atlas", title: Translation.tr("Lock Atlas position"), icon: "lock", kw: "move resize workspace overview pin" },
                 { type: "toggle", key: "interface:Center icons", title: Translation.tr("Center icons"), icon: "center_focus_strong" },
                 { type: "spin", key: "interface:Scale (%)", title: Translation.tr("Scale (%)"), icon: "zoom_in" },
                 { type: "spin", key: "interface:Rows", title: Translation.tr("Rows"), icon: "table_rows" },
                 { type: "spin", key: "interface:Overview/Columns", title: Translation.tr("Columns"), icon: "view_column" },
-                { type: "select", key: "interface:Overview/Style", title: Translation.tr("Style"), icon: "grid_view" },
+                { type: "select", key: "interface:Overview/Style", title: Translation.tr("Overview style"), kw: "atlas workspaces", icon: "grid_view" },
                 { type: "select", key: "interface:Overview order horizontal", title: Translation.tr("Horizontal order"), icon: "swap_horiz" },
                 { type: "select", key: "interface:Overview order vertical", title: Translation.tr("Vertical order"), icon: "swap_vert" }
             ]
@@ -434,6 +579,7 @@ QtObject {
                 { type: "toggle", key: "interface:Show media player info", title: Translation.tr("Media info"), icon: "music_note" },
                 { type: "toggle", key: "interface:Require password to power off/restart", title: Translation.tr("Password to power off"), icon: "password" },
                 { type: "toggle", key: "interface:Also unlock keyring", title: Translation.tr("Unlock keyring"), icon: "key" },
+                { type: "swatch", w: 2, key: "interface:Lock clock color", title: Translation.tr("Lock screen clock color"), icon: "palette" },
                 { type: "toggle", key: "interface:Center clock", title: Translation.tr("Center clock"), icon: "center_focus_strong" },
                 { type: "toggle", key: "interface:Use varying shapes for password characters", title: Translation.tr("Password shapes"), icon: "shapes" },
                 { type: "toggle", key: "interface:Enable blur", title: Translation.tr("Blur"), icon: "blur_on" },

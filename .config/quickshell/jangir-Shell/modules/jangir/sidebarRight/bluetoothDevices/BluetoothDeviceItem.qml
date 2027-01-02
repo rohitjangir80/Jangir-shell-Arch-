@@ -37,12 +37,12 @@ IslandDeviceRow {
             // Name
             spacing: 10
 
-            MaterialSymbol {
-                iconSize: Appearance.font.pixelSize.larger
-                text: Icons.getBluetoothDeviceMaterialSymbol(root.device?.icon || "")
-                color: root.active ? root.statusInk : Appearance.colors.colOnSurfaceVariant
+            IslandDeviceIcon {
+                selected: root.active
+                accent: root.accent
+                ink: root.statusInk
+                symbol: Icons.getBluetoothDeviceMaterialSymbol(root.device?.icon || "")
             }
-
             ColumnLayout {
                 spacing: 2
                 Layout.fillWidth: true
@@ -55,13 +55,13 @@ IslandDeviceRow {
                     textFormat: Text.PlainText
                 }
                 StyledText {
-                    visible: (BluetoothStatus.isConnected(root.device) || root.device?.paired) ?? false
+                    visible: root.cards || BluetoothStatus.isConnected(root.device) || !!root.device?.paired
                     Layout.fillWidth: true
                     font.pixelSize: Appearance.font.pixelSize.smaller
                     color: Appearance.colors.colSubtext
                     elide: Text.ElideRight
                     text: {
-                        if (!root.device?.paired) return "";
+                        if (!root.device?.paired && !BluetoothStatus.isConnected(root.device)) return Translation.tr("Available");
                         let statusText = BluetoothStatus.isConnected(root.device) ? Translation.tr("Connected") : Translation.tr("Paired");
                         if (!root.device?.batteryAvailable) return statusText;
                         statusText += ` • ${Math.round(root.device?.battery * 100)}%`;
@@ -79,6 +79,11 @@ IslandDeviceRow {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
             }
+        }
+
+        IslandLevelMeter {
+            level: root.device?.batteryAvailable ? root.device.battery : -1
+            accent: root.statusInk
         }
 
         RowLayout {

@@ -68,6 +68,8 @@ Toolbar {
         tabButtonList: root.targetModes
         currentIndex: root.targetIndex()
         onCurrentIndexChanged: {
+            // The initial binding can run before the selection synchronizer.
+            if (currentIndex === root.targetIndex()) return
             const entry = root.targetModes[currentIndex]
             if (entry && root.selectionMode !== entry.mode)
                 root.selectionMode = entry.mode

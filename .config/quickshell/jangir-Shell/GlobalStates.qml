@@ -16,6 +16,9 @@ Singleton {
     property alias equalizerOpen: root.sidebarLeftOpen
     property bool sidebarLeftOpen: false
     property bool sidebarRightOpen: false
+    property bool islandVisible: true
+    readonly property bool islandActive: (islandVisible && Config.options.island.enabled) || sidebarRightOpen
+    readonly property bool islandNotifications: islandActive && Config.options.island.notificationLocation === "island"
     property string islandPage: "controls"
     readonly property bool viewingNotifications: sidebarRightOpen && islandPage === "notifications"
     function openIsland(page) {
@@ -34,7 +37,10 @@ Singleton {
         sidebarRightOpen = false
     }
     property bool overviewOpen: false
-    onOverviewOpenChanged: if (overviewOpen) appsOpen = false
+    onOverviewOpenChanged: if (overviewOpen) {
+        appsOpen = false
+        sidebarRightOpen = false
+    }
     property bool regionSelectorOpen: false
     property bool searchOpen: false
     property bool screenLocked: false
@@ -129,7 +135,14 @@ Singleton {
         root[name] = !root[name];
     }
     
-    onSidebarRightOpenChanged: if (!sidebarRightOpen) islandPage = "controls"
+    onSidebarRightOpenChanged: {
+        if (sidebarRightOpen) {
+            appsOpen = false
+            overviewOpen = false
+        } else {
+            islandPage = "controls"
+        }
+    }
     onViewingNotificationsChanged: {
         if (viewingNotifications) {
             Notifications.timeoutAll();

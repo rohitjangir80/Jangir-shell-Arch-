@@ -21,15 +21,35 @@ Item { // Wrapper
 
     property string searchingText: LauncherSearch.query
     property bool historyMode: false
-    readonly property string historyStyle: historyMode ? Config.options.search.clipboardStyle : "classic"
-    readonly property bool carousel: historyStyle === "cards"
+    property int clipFilter: 0
+    onHistoryModeChanged: clipFilter = 0
+    function filteredResults() {
+        const items = LauncherSearch.results ?? []
+        if (!historyMode || !clipFilter) return items
+        return items.filter(item => item.clipboard && (clipFilter === 1 ? item.pinned
+            : clipFilter === 2 ? /^https?:\/\//i.test(item.name) : Cliphist.entryIsImage(item.rawValue)))
+    }
+    onClipFilterChanged: {
+        root.resetPreview()
+        debounceTimer.stop()
+        resultModel.values = filteredResults()
+        appResults.positionViewAtBeginning()
+        root.focusFirstItem()
+        root.focusSearchInput()
+    }
+    readonly property string historyStyle: !historyMode ? "" : ["timeline", "postcards", "folio", "ledger"].includes(Config.options.search.clipboardStyle) ? Config.options.search.clipboardStyle : "spotlight"
+    property real cascadeProgress: 1
+    readonly property bool folio: historyStyle === "folio"
+    readonly property bool ledger: historyStyle === "ledger"
+    readonly property bool carousel: historyStyle === "postcards"
     readonly property real panelWidth: Math.min(Math.max(260,root.Window.width-48),
-        carousel ? 1020 : historyStyle === "journal" ? 470 : historyStyle === "compact" ? 560 : 520)
+        carousel ? 1020 : folio ? 668 : ledger ? 710 : historyStyle === "timeline" ? 470 : historyStyle === "spotlight" ? 600 : 520)
     property bool showResults: searchingText != ""
     implicitWidth: searchWidgetContent.implicitWidth + Appearance.sizes.elevationMargin * 2
     implicitHeight: searchWidgetContent.implicitHeight + searchBar.verticalPadding * 2 + Appearance.sizes.elevationMargin * 2
 
     property Item previewItem: null
+    property alias grip: clipboardGrip
     property alias clipboardPopover: clipboardPopover
     property real previewAnchorY: 0
     property real previewMinY: 8
@@ -121,7 +141,8 @@ Item { // Wrapper
     }
 
     function setSearchingText(text) {
-        searchBar.searchInput.text = text;
+        searchBar.searchInput.text = root.historyMode ? StringUtils.cleanPrefix(text, Config.options.search.prefix.clipboard) : text;
+        root.searchingText = text;
         LauncherSearch.query = text;
     }
 
@@ -176,6 +197,7 @@ Item { // Wrapper
     }
 
     StyledRectangularShadow {
+        visible: !root.folio
         target: searchWidgetContent
     }
 
@@ -192,7 +214,7 @@ Item { // Wrapper
         id: searchWidgetContent
         WindowGlass {
             anchors.fill: parent
-            glassEnabled: (parent?.color.a ?? 0) > 0
+            glassEnabled: !root.folio && (parent?.color.a ?? 0) > 0
             cardRadius: parent?.radius ?? 0
             tint: parent?.color ?? 'transparent'
         }
@@ -204,15 +226,25 @@ Item { // Wrapper
         clip: true
         implicitWidth: root.historyMode ? root.panelWidth : columnLayout.implicitWidth
         implicitHeight: columnLayout.implicitHeight
-        radius: root.historyStyle === "compact" ? 16 : root.carousel ? 25 : searchBar.height / 2 + searchBar.verticalPadding
-        color: Qt.tint(Appearance.colors.colUiSurfaceContainer, "#107faaf4")
+        radius: root.ledger ? 14 : root.historyMode ? 24 : searchBar.height / 2 + searchBar.verticalPadding
+        color: root.folio ? Qt.alpha(Appearance.m3colors.m3surface, 0.68) : Qt.tint(Appearance.colors.colUiSurfaceContainer, "#107faaf4")
         border.color: Qt.alpha(Appearance.colors.colPrimary, 0.27)
-        border.width: 1
+        border.width: root.historyMode && !root.folio && !root.ledger ? 0 : 1
 
         Behavior on implicitHeight {
             id: searchHeightBehavior
             enabled: GlobalStates.overviewOpen && root.showResults
             animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
+        }
+
+        PanelGrip {
+            id: clipboardGrip
+            visible: root.historyMode
+            panel: root.parent
+            panelKey: "clipboard"
+            defaultX: root.historyStyle === "timeline" ? Math.max(roomX/2, roomX-22) : roomX/2
+            defaultY: root.historyStyle === "timeline" ? Math.min(54,roomY/2)
+                : root.carousel ? roomY-42 : roomY*0.32
         }
 
         ColumnLayout {
@@ -235,33 +267,118 @@ Item { // Wrapper
             }
 
             RowLayout {
-                visible: root.historyStyle === "journal" || root.historyStyle === "cards"
+                visible: root.historyMode
                 Layout.fillWidth: true
-                Layout.leftMargin: 22
-                Layout.rightMargin: 22
-                Layout.topMargin: 15
-                Layout.bottomMargin: 5
+                Layout.margins: 16
+                Layout.bottomMargin: 0
                 spacing: 10
-                MaterialSymbol { text: root.historyStyle === "journal" ? "history" : "style"; color: Appearance.colors.colPrimary; iconSize: 24 }
-                StyledText { text: "Clipboard"; Layout.fillWidth: true; font.pixelSize: 20; font.weight: Font.DemiBold }
-                StyledText { text: appResults.count + (appResults.count === 1 ? " item" : " items"); color: Appearance.colors.colSubtext }
+                Rectangle {
+                    implicitWidth: 40
+                    implicitHeight: 40
+                    radius: 14
+                    color: Appearance.colors.colPrimary
+                    MaterialSymbol {
+                        anchors.centerIn: parent
+                        text: root.folio ? "menu_book" : root.ledger ? "format_list_numbered" : root.carousel ? "style" : "content_paste"
+                        iconSize: 23
+                        color: Appearance.m3colors.m3onPrimary
+                    }
+                }
+                StyledText {
+                    text: Translation.tr("Clipboard")
+                    font.pixelSize: 21
+                    font.weight: Font.DemiBold
+                    Layout.fillWidth: true
+                    elide: Text.ElideRight
+                }
+                Rectangle {
+                    implicitWidth: total.implicitWidth + 18
+                    implicitHeight: 26
+                    radius: 13
+                    color: Qt.alpha(Appearance.colors.colPrimary, 0.12)
+                    StyledText {
+                        id: total
+                        anchors.centerIn: parent
+                        text: root.folio ? appResults.count + " " + Translation.tr("clips") : appResults.count
+                        color: Appearance.colors.colPrimary
+                        font.weight: Font.DemiBold
+                    }
+                }
             }
             SearchBar {
                 id: searchBar
+                historyMode: root.historyMode
+                resultsView: appResults
                 property real verticalPadding: 4
                 Layout.fillWidth: true
-                Layout.leftMargin: 10
-                Layout.rightMargin: 4
-                Layout.topMargin: verticalPadding
-                Layout.bottomMargin: verticalPadding
+                Layout.leftMargin: root.historyMode ? 16 : 10
+                Layout.rightMargin: root.historyMode ? 16 : 4
+                Layout.topMargin: root.folio ? 14 : root.historyMode ? 8 : verticalPadding
+                Layout.bottomMargin: root.folio ? 10 : verticalPadding
                 Synchronizer on searchingText {
                     property alias source: root.searchingText
                 }
             }
 
+            RowLayout {
+                visible: root.historyMode
+                Layout.fillWidth: true
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
+                Layout.bottomMargin: 4
+                spacing: 5
+                Repeater {
+                    model: [Translation.tr("All"), Translation.tr("Pinned"), Translation.tr("Links"), Translation.tr("Images")]
+                    delegate: Rectangle {
+                        id: tab
+                        required property int index
+                        required property string modelData
+                        readonly property bool chosen: root.clipFilter === index
+                        Layout.fillWidth: true
+                        Layout.preferredWidth: 1
+                        implicitHeight: root.folio ? 35 : 32
+                        radius: root.folio ? 11 : 16
+                        color: chosen ? Appearance.colors.colPrimary : Qt.alpha(Appearance.colors.colPrimary, hit.containsMouse ? 0.16 : 0.06)
+                        Behavior on color { ColorAnimation { duration: 145 } }
+                        Row {
+                            anchors.centerIn: parent
+                            spacing: 5
+                            MaterialSymbol {
+                                anchors.verticalCenter: parent.verticalCenter
+                                iconSize: 16
+                                text: ["history", "keep", "link", "image"][tab.index]
+                                color: tabLabel.color
+                            }
+                            StyledText {
+                                id: tabLabel
+                                anchors.verticalCenter: parent.verticalCenter
+                                visible: tab.width > implicitWidth + 27
+                                text: tab.modelData
+                                font.pixelSize: 13
+                                font.weight: Font.Medium
+                                color: tab.chosen ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer1
+                            }
+                        }
+                        MouseArea {
+                            id: hit
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.clipFilter = tab.index
+                        }
+                    }
+                }
+            }
+            StyledText {
+                visible: root.historyMode && !appResults.count
+                Layout.alignment: Qt.AlignHCenter
+                Layout.margins: 24
+                color: Appearance.colors.colSubtext
+                text: root.clipFilter === 1 ? Translation.tr("No pinned clips") : Translation.tr("No matching clips")
+            }
             Rectangle {
                 // Separator
-                visible: root.showResults
+                visible: root.showResults && !root.historyMode
                 Layout.fillWidth: true
                 height: 1
                 color: Appearance.colors.colOutlineVariant
@@ -269,17 +386,19 @@ Item { // Wrapper
 
             ListView { // App results
                 id: appResults
-                visible: root.showResults
+                visible: root.showResults && (!root.historyMode || count > 0)
                 Layout.fillWidth: true
+                Layout.leftMargin: root.folio ? 16 : 0
+                Layout.rightMargin: root.folio ? 16 : 0
                 orientation: root.carousel ? ListView.Horizontal : ListView.Vertical
-                Layout.bottomMargin: root.carousel ? 18 : 0
-                implicitHeight: root.carousel ? 184 : Math.min(root.historyStyle === "compact" ? 350 : root.historyStyle === "journal" ? 760 : 600, Math.max(100,root.Window.height-200), appResults.contentHeight + topMargin + bottomMargin)
+                Layout.bottomMargin: root.folio ? 14 : root.carousel ? 18 : 0
+                implicitHeight: root.carousel ? 178 : Math.min(root.ledger ? 420 : root.folio ? 504 : root.historyStyle === "spotlight" ? 456 : root.historyStyle === "timeline" ? 760 : 600, Math.max(100,root.Window.height-(root.historyMode ? 240 : 200)), appResults.contentHeight + topMargin + bottomMargin)
                 leftMargin: root.carousel ? 12 : 0
                 rightMargin: leftMargin
                 clip: true
-                topMargin: 10
-                bottomMargin: 10
-                spacing: root.historyStyle === "cards" ? 10 : root.historyStyle === "compact" ? 1 : root.historyMode ? 6 : 2
+                topMargin: root.carousel ? 0 : 10
+                bottomMargin: topMargin
+                spacing: root.folio ? 10 : root.historyStyle === "postcards" ? 10 : root.historyStyle === "spotlight" ? 4 : root.historyMode ? 0 : 2
                 KeyNavigation.up: searchBar
                 highlightMoveDuration: 100
 
@@ -288,6 +407,7 @@ Item { // Wrapper
                         appResults.currentIndex = 1;
                 }
                 onContentYChanged: root.updatePreviewAnchor()
+                onContentXChanged: if (root.carousel) root.updatePreviewAnchor()
 
                 TouchpadScrollArea { flickable: appResults; enabled: !root.carousel }
                 WheelHandler {
@@ -310,14 +430,14 @@ Item { // Wrapper
                     id: debounceTimer
                     interval: root.typingDebounceInterval
                     onTriggered: {
-                        resultModel.values = LauncherSearch.results ?? [];
+                        resultModel.values = root.filteredResults();
                     }
                 }
 
                 Connections {
                     target: LauncherSearch
                     function onResultsChanged() {
-                        resultModel.values = LauncherSearch.results.slice(0, root.typingResultLimit);
+                        resultModel.values = root.filteredResults().slice(0, root.typingResultLimit);
                         root.focusFirstItem();
                         debounceTimer.restart();
                     }
@@ -333,10 +453,16 @@ Item { // Wrapper
                     // The selectable item for each search result
                     required property var modelData
                     required property int index
+                    readonly property real entrance: Math.max(0, Math.min(1,(root.cascadeProgress - Math.min(index,9)*0.052)/0.53))
+                    opacity: entrance
+                    transform: Translate {
+                        x: root.carousel ? 35*(1-searchItem.entrance) : 0
+                        y: root.carousel ? 0 : 26*(1-searchItem.entrance)
+                    }
                     historyIndex: index
                     historyStyle: root.historyStyle
                     width: root.carousel ? Math.min(317,appResults.width-24) : appResults.width
-                    height: root.carousel ? 184 : implicitHeight
+                    height: root.carousel ? 178 : implicitHeight
                     entry: modelData
                     onSelectedChanged: root.setPreviewItem(searchItem, selected)
                     Component.onDestruction: root.setPreviewItem(searchItem, false)
@@ -344,7 +470,7 @@ Item { // Wrapper
 
                     Keys.onPressed: event => {
                         if (event.key === Qt.Key_Tab) {
-                            if (LauncherSearch.results.length === 0)
+                            if (root.historyMode || LauncherSearch.results.length === 0)
                                 return;
                             const tabbedText = searchItem.modelData.name;
                             LauncherSearch.query = tabbedText;

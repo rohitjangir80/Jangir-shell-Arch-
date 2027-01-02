@@ -77,6 +77,22 @@ def prepare(stage):
     config.write_text(json.dumps(data, indent=4) + '\n')
 
 
+def check_profile():
+    # Stage a complete profile without touching the account or invoking pacman.
+    with tempfile.TemporaryDirectory() as tmp:
+        stage = Path(tmp)
+        prepare(stage)
+        data = json.loads((stage / '.config/jangir-Shell/config.json').read_text())
+        wall = Path(data['background']['wallpaperPath']).relative_to(home)
+        for name in [wall, shell + '/shell.qml', '.config/hypr/hyprland.lua']:
+            if not (stage / name).is_file():
+                raise SystemExit(f'Missing required profile file: {name}')
+        for script in ['lock-session.sh', 'resume-lock.sh', 'toggle-btop']:
+            if not os.access(stage / '.config/hypr/custom/scripts' / script, os.X_OK):
+                raise SystemExit(f'Missing or non-executable helper: {script}')
+    print('Profile staging passed. Packages and the running desktop were not tested.')
+
+
 def install(deps):
     backups.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=backups) as tmp:
@@ -118,12 +134,15 @@ def install(deps):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
+    parser.add_argument('--check', action='store_true')
     parser.add_argument('--deps', action='store_true')
     parser.add_argument('--restore', type=Path)
     args = parser.parse_args()
     if not os.getuid():
         raise SystemExit('Run as your desktop user')
-    if args.restore:
+    if args.check:
+        check_profile()
+    elif args.restore:
         restore(args.restore.resolve())
     else:
         install(args.deps)

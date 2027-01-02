@@ -78,6 +78,20 @@ Singleton {
         return root.select(access.get, access.set, options);
     }
 
+    readonly property var panelPositions: [
+        { displayName: Translation.tr("Style default"), value: "auto" },
+        { displayName: Translation.tr("Top left"), value: "top-left" },
+        { displayName: Translation.tr("Top"), value: "top" },
+        { displayName: Translation.tr("Top right"), value: "top-right" },
+        { displayName: Translation.tr("Left"), value: "left" },
+        { displayName: Translation.tr("Center"), value: "center" },
+        { displayName: Translation.tr("Right"), value: "right" },
+        { displayName: Translation.tr("Bottom left"), value: "bottom-left" },
+        { displayName: Translation.tr("Bottom"), value: "bottom" },
+        { displayName: Translation.tr("Bottom right"), value: "bottom-right" },
+        { displayName: Translation.tr("Custom (drag handle)"), value: "custom" }
+    ]
+
     readonly property var controls: ({
         "desktop:Preview wallpaper": root.optionSwitch("background.enableWallpaperPreview"),
         "desktop:Blur wall": root.optionSwitch("background.showBlur"),
@@ -182,13 +196,43 @@ Singleton {
         "interface:Vertical offset": root.optionSpin("sidebar.cornerOpen.clicklessCornerVerticalOffset", 0, 20, 1),
         "interface:Region width": root.optionSpin("sidebar.cornerOpen.cornerRegionWidth", 1, 300, 1),
         "interface:Region height": root.optionSpin("sidebar.cornerOpen.cornerRegionHeight", 1, 300, 1),
+        "interface:musicMotion": root.optionSelect("sidebar.musicMotion", [
+            { displayName: Translation.tr("Unfold"), icon: "unfold_more", value: "unfold" },
+            { displayName: Translation.tr("Drift"), icon: "swipe_right", value: "drift" },
+            { displayName: Translation.tr("Hinge"), icon: "door_open", value: "hinge" },
+            { displayName: Translation.tr("Spring"), icon: "animation", value: "spring" },
+            { displayName: Translation.tr("Instant"), icon: "flash_on", value: "instant" }
+        ]),
+        "interface:musicBars": root.optionSelect("sidebar.musicBars", [
+            { displayName: Translation.tr("Bars"), icon: "graphic_eq", value: "Bars" },
+            { displayName: Translation.tr("Mirror"), icon: "equalizer", value: "Mirror" },
+            { displayName: Translation.tr("Steps"), icon: "view_stream", value: "Steps" },
+            { displayName: Translation.tr("Off"), icon: "block", value: "Off" }
+        ]),
+        "interface:musicStars": root.optionSwitch("sidebar.musicStars"),
+        "interface:musicArtMotion": root.optionSwitch("sidebar.musicArtMotion"),
+        "interface:musicLocked": root.optionSwitch("sidebar.musicLocked"),
+        "interface:musicStyle": root.optionSelect("sidebar.musicStyle", [
+            { displayName: Translation.tr("Vinyl"), icon: "album", value: "vinyl" },
+            { displayName: Translation.tr("Studio"), icon: "graphic_eq", value: "studio" },
+            { displayName: Translation.tr("Aurora"), icon: "blur_on", value: "aurora" },
+            { displayName: Translation.tr("Sunset"), icon: "wb_twilight", value: "sunset" },
+            { displayName: Translation.tr("Glacier"), icon: "ac_unit", value: "glacier" }
+        ]),
+        "interface:launcherPosition": root.optionSelect("search.launcherPosition", root.panelPositions),
+        "interface:launcherLocked": root.optionSwitch("search.launcherLocked"),
         "interface:launcherStyle": root.optionSelect("search.launcherStyle", [
+                { displayName: Translation.tr("Bento"), icon: "dashboard", value: "bento" },
+                { displayName: Translation.tr("Shelf"), icon: "dock_to_bottom", value: "shelf" },
                 { displayName: Translation.tr("List"), icon: "view_list", value: "list" },
                 { displayName: Translation.tr("Grid"), icon: "grid_view", value: "grid" },
                 { displayName: Translation.tr("Spotlight"), icon: "auto_awesome", value: "spotlight" },
                 { displayName: Translation.tr("Compact"), icon: "density_small", value: "compact" }
         ]),
         "interface:launcherMotion": root.optionSelect("search.launcherMotion", [
+                { displayName: Translation.tr("Page turn"), icon: "auto_stories", value: "page" },
+                { displayName: Translation.tr("Curtain"), icon: "unfold_more", value: "curtain" },
+                { displayName: Translation.tr("Cascade"), icon: "waves", value: "cascade" },
                 { displayName: Translation.tr("Bloom"), icon: "local_florist", value: "bloom" },
                 { displayName: Translation.tr("Fold"), icon: "unfold_more", value: "fold" },
                 { displayName: Translation.tr("Glide"), icon: "swipe", value: "glide" },
@@ -196,13 +240,19 @@ Singleton {
                 { displayName: Translation.tr("Fade"), icon: "gradient", value: "fade" },
                 { displayName: Translation.tr("Instant"), icon: "flash_on", value: "instant" }
         ]),
+        "interface:clipboardPosition": root.optionSelect("search.clipboardPosition", root.panelPositions),
+        "interface:clipboardLocked": root.optionSwitch("search.clipboardLocked"),
         "interface:clipboardStyle": root.optionSelect("search.clipboardStyle", [
-                { displayName: Translation.tr("Classic"), icon: "view_list", value: "classic" },
-                { displayName: Translation.tr("Journal"), icon: "menu_book", value: "journal" },
-                { displayName: Translation.tr("Compact"), icon: "density_small", value: "compact" },
-                { displayName: Translation.tr("Cards"), icon: "style", value: "cards" }
+                { displayName: Translation.tr("Folio"), icon: "menu_book", value: "folio" },
+                { displayName: Translation.tr("Ledger"), icon: "format_list_numbered", value: "ledger" },
+                { displayName: Translation.tr("Spotlight"), icon: "featured_play_list", value: "spotlight" },
+                { displayName: Translation.tr("Timeline"), icon: "timeline", value: "timeline" },
+                { displayName: Translation.tr("Postcards"), icon: "view_carousel", value: "postcards" }
         ]),
         "interface:clipboardMotion": root.optionSelect("search.clipboardMotion", [
+                { displayName: Translation.tr("Page turn"), icon: "auto_stories", value: "page" },
+                { displayName: Translation.tr("Curtain"), icon: "unfold_more", value: "curtain" },
+                { displayName: Translation.tr("Cascade"), icon: "waves", value: "cascade" },
                 { displayName: Translation.tr("Bloom"), icon: "local_florist", value: "bloom" },
                 { displayName: Translation.tr("Fold"), icon: "unfold_more", value: "fold" },
                 { displayName: Translation.tr("Glide"), icon: "swipe", value: "glide" },
@@ -210,10 +260,12 @@ Singleton {
                 { displayName: Translation.tr("Fade"), icon: "gradient", value: "fade" },
                 { displayName: Translation.tr("Instant"), icon: "flash_on", value: "instant" }
         ]),
+        "interface:Overview/Lock Atlas": root.optionSwitch("overview.atlasLocked"),
         "interface:Overview/Enable": root.optionSwitch("overview.enable"),
         "interface:Center icons": root.optionSwitch("overview.centerIcons"),
         "interface:Scale (%)": root.optionScaledSpin("overview.scale", 1, 100, 1, 100),
         "interface:Overview/Style": root.optionSelect("overview.style", [
+            { displayName: "Atlas", icon: "dashboard", value: "atlas" },
             { displayName: Translation.tr("Default"), icon: "grid_on", value: "default" },
             { displayName: Translation.tr("Niri Like"), icon: "mobiledata_arrows", value: "niri" }
         ]),

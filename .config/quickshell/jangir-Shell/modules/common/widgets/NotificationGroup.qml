@@ -18,7 +18,11 @@ MouseArea { // Notification group area
     property bool multipleNotifications: notificationCount > 1
     property bool expanded: false
     property bool popup: false
-    property real padding: popup ? 14 : 10
+    readonly property string design: Config.options.island.notificationStyle
+    readonly property bool ticket: design === "ticket"
+    readonly property bool timeline: design === "timeline"
+    readonly property bool compact: design === "compact"
+    property real padding: compact ? 7 : popup ? 14 : 10
     readonly property bool critical: notifications.some(n => n?.urgency === NotificationUrgency.Critical.toString())
     readonly property color accent: critical ? Appearance.m3colors.m3error : Appearance.m3colors.m3primary
     readonly property string sourceName: notificationGroup?.appName ?? ""
@@ -131,12 +135,12 @@ MouseArea { // Notification group area
         anchors.left: parent.left
         width: parent.width
         color: root.popup ? Qt.alpha(Appearance.m3colors.m3surface, 0.94) : Appearance.colors.colLayer2
-        radius: root.popup ? 22 : Appearance.rounding.normal
-        border.width: root.popup ? 1 : 0
+        radius: root.compact ? 9 : root.timeline ? 15 : root.ticket ? 18 : root.popup ? 22 : Appearance.rounding.normal
+        border.width: root.popup || root.ticket ? 1 : 0
         border.color: Qt.alpha(root.accent, root.containsMouse ? 0.55 : 0.28)
         Behavior on border.color { ColorAnimation { duration: 130 } }
         Rectangle {
-            visible: root.popup
+            visible: root.popup && root.design === "classic"
             anchors.fill: parent
             anchors.margins: 1
             radius: parent.radius - 1
@@ -146,6 +150,40 @@ MouseArea { // Notification group area
                 GradientStop { position: 0.46; color: Qt.alpha(root.accent, 0.05) }
                 GradientStop { position: 1; color: Qt.alpha(root.accent, 0.018) }
             }
+        }
+        Rectangle {
+            visible: root.ticket
+            x: 1; y: 1
+            width: appBadge.width + root.padding * 2
+            height: parent.height - 2
+            radius: parent.radius - 1
+            topRightRadius: 0; bottomRightRadius: 0
+            color: Qt.alpha(root.accent,0.14)
+            Column {
+                anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                spacing: 4
+                Repeater {
+                    model: root.ticket ? Math.max(0, Math.floor((background.height - 12)/8)) : 0
+                    Rectangle { width: 1; height: 4; color: Qt.alpha(root.accent,0.55) }
+                }
+            }
+        }
+        Rectangle {
+            visible: root.timeline
+            x: 13; width: 2; height: parent.height
+            color: Qt.alpha(root.accent,0.28)
+            Rectangle {
+                anchors.centerIn: parent
+                width: 10; height: width; radius: 5
+                color: root.accent
+                border.width: 2; border.color: background.color
+            }
+        }
+        Rectangle {
+            visible: root.compact
+            anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 16; height: 1
+            color: Qt.alpha(root.accent,0.27)
         }
         anchors.leftMargin: root.xOffset
 
@@ -174,11 +212,13 @@ MouseArea { // Notification group area
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: root.padding
-            spacing: root.popup ? 13 : 10
+            anchors.leftMargin: root.timeline ? 28 : root.padding
+            spacing: root.ticket ? root.padding + 12 : root.compact ? 7 : root.popup ? 13 : 10
 
             NotificationAppIcon { // Icons
                 Layout.alignment: root.popup && !root.expanded ? Qt.AlignVCenter : Qt.AlignTop
-                implicitSize: root.popup ? 44 : 38 * scale
+                id: appBadge
+                implicitSize: root.compact ? 26 : root.timeline ? 32 : root.popup ? 44 : 38 * scale
                 appIconScale: root.popup ? 0.70 : 0.8
                 Layout.fillWidth: false
                 image: root?.multipleNotifications ? "" : notificationGroup?.notifications[0]?.image ?? ""

@@ -20,6 +20,18 @@ Scope {
     Component.onCompleted: cacheAvatar()
     onAvatarPathChanged: if (avatarPath) cacheAvatar()
 
+    // Prepare the Hyprlock artwork outside the authentication path.
+    readonly property string twilightKey: Config.ready && Config.options.lock.useHyprlock
+        ? JSON.stringify([Config.options.background.lockWall || Config.options.background.wallpaperPath,
+                          avatarPath, Config.options.lock.blur.enable]) : ""
+    onTwilightKeyChanged: if (twilightKey) prepareTwilight.restart()
+    Timer {
+        id: prepareTwilight
+        interval: 2500
+        onTriggered: if (root.twilightKey)
+            Quickshell.execDetached(["bash", Quickshell.env("HOME") + "/.config/hypr/hyprlock/render.sh"])
+    }
+
     required property Component lockSurface
     property alias context: lockContext
     property Component sessionLockSurface: WlSessionLockSurface {
@@ -113,6 +125,18 @@ Scope {
 
     IpcHandler {
         target: "lock"
+
+        function twilightWeather(): string {
+            const w = Weather.data
+            return w?.temp ? [w.temp, w.city].filter(Boolean).join("  •  ") : ""
+        }
+        function twilightMedia(): string {
+            if (!Config.options.lock.showMedia) return ""
+            const player = MprisController.activePlayer
+            if (!player?.trackTitle) return ""
+            return [player.isPlaying ? "NOW PLAYING" : "PAUSED",
+                    player.trackTitle.slice(0, 34), (player.trackArtist || "").slice(0, 36)].join("\n")
+        }
 
         function activate(): void {
             root.lock();

@@ -2,12 +2,58 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Qt5Compat.GraphicalEffects
 import qs.modules.common.widgets
+import qs.services
+import Quickshell
+import Quickshell.Io
 
 Rectangle {
     id: deck
     required property var widget
-    readonly property var player: widget.currentPlayer
-    readonly property bool playing: !!player?.isPlaying
+    // The Electron tray knows the artwork even before MPRIS exposes a player.
+    readonly property var bitWindow: HyprlandData.windowList.find(win =>
+        win.mapped && [win.class, win.initialClass].some(name =>
+            /^(?:@bitchord\/desktop|bitchord(?:-desktop)?)$/i.test(name ?? ""))) ?? null
+    FileView {
+        id: tray
+        property var track: null
+        path: deck.bitWindow ? Quickshell.env("XDG_RUNTIME_DIR") + "/bitchord-widget.json" : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { track = JSON.parse(text()) } catch (e) { track = null }
+        }
+        onLoadFailed: track = null
+    }
+    readonly property var bitTrack: bitWindow && tray.track?.pid === bitWindow.pid && tray.track.hasTrack ? tray.track : null
+    readonly property bool sameTrack: !!bitTrack && widget.currentPlayer?.trackTitle === bitTrack.title
+        && (!widget.currentPlayer?.trackArtist || widget.currentPlayer.trackArtist === bitTrack.artist)
+    readonly property var player: bitTrack?.playing && !sameTrack && !widget.currentPlayer?.isPlaying
+        ? null : widget.currentPlayer
+    readonly property string idleBitChord: player ? "" : bitWindow?.address ?? ""
+    Socket {
+        id: controls
+        property string action: ""
+        path: deck.bitWindow ? Quickshell.env("XDG_RUNTIME_DIR") + "/bitchord-" + deck.bitWindow.pid + ".sock" : ""
+        function send(index) {
+            action = ["previous", "togglePlay", "next"][index]
+            if (connected) deliver()
+            else connected = true
+        }
+        function deliver() {
+            write(action + "\n")
+            flush()
+            action = ""
+        }
+        onConnectionStateChanged: if (connected && action) deliver()
+    }
+    readonly property bool playing: player ? !!player.isPlaying : !!bitTrack?.playing
+    readonly property string coverSource: {
+        const cover = bitTrack?.artworkUrl ?? ""
+        if ((!player || (sameTrack && !player.trackArtUrl)) && /^https?:\/\//i.test(cover))
+            return cover
+        return player ? widget.displayedArtFilePath : ""
+    }
     readonly property bool prism: widget.contentStyle === "Prism CD"
     readonly property color glint: widget.wallPalette?.secondary ?? "#eab9ff"
     MediaTimeline { id: timeline; player: deck.player; visible: deck.prism }
@@ -18,14 +64,14 @@ Rectangle {
     readonly property bool stacked: mini || (height > 180 && width < 350)
     readonly property color ink: retro ? "#382c24" : "#fbf8f6"
     readonly property color accent: retro ? "#c64520" : tape ? "#ffbb79" : widget.wallPalette?.primary ?? "#93f3e0"
-    readonly property string title: player?.trackTitle || "Nothing playing"
-    readonly property string artist: player?.trackArtist || player?.identity || "Media"
+    readonly property string title: player?.trackTitle || (idleBitChord ? bitTrack?.title || "BitChord" : "Nothing playing")
+    readonly property string artist: player?.trackArtist || player?.identity || (idleBitChord ? bitTrack?.artist || "Choose a track" : "Media")
     radius: retro ? 17 : 24
     color: Qt.alpha(retro ? "#efe2c6" : tape ? "#221e2c" : "#141722",widget.surfaceOpacity)
     Image {
         visible: deck.cover
         anchors.fill: parent
-        source: visible ? deck.widget.displayedArtFilePath : ""
+        source: visible ? deck.coverSource : ""
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         layer.enabled: visible
@@ -87,7 +133,7 @@ Rectangle {
                 color: deck.retro ? "#eb682d" : "#39335d"
                 Image {
                     anchors.fill: parent
-                    source: deck.widget.displayedArtFilePath
+                    source: deck.coverSource
                     asynchronous: true
                     fillMode: Image.PreserveAspectCrop
                     layer.enabled: true
@@ -187,7 +233,7 @@ Rectangle {
                 Text {
                     visible: !deck.mini && (deck.width > 330 || deck.height > 180)
                     width: parent.width; elide: Text.ElideRight
-                    text: (deck.playing ? "▶  " : "Ⅱ  ") + (deck.retro ? "COMPACT DISC" : deck.tape ? "SIDE A   •   STEREO" : deck.playing ? "NOW PLAYING" : "PAUSED")
+                    text: deck.idleBitChord && !deck.bitTrack ? "READY" : (deck.playing ? "▶  " : "Ⅱ  ") + (deck.retro ? "COMPACT DISC" : deck.tape ? "SIDE A   •   STEREO" : deck.playing ? "NOW PLAYING" : "PAUSED")
                     font { pixelSize: 10; letterSpacing: 1.5; weight: Font.Bold }
                     color: deck.retro ? "#c6eba8" : deck.accent
                     horizontalAlignment: deck.stacked ? Text.AlignHCenter : Text.AlignLeft
@@ -273,6 +319,8 @@ Rectangle {
                     radius: deck.retro || deck.tape ? 7 : 18
                     color: index === 1 ? deck.accent : deck.retro ? "#e5d8bc" : "#38ffffff"
                     border.color: deck.retro ? "#796954" : "#33ffffff"
+                    enabled: !deck.idleBitChord || !!deck.bitTrack || index === 1
+                    opacity: enabled ? 1 : 0.4
                     scale: tap.pressed ? 0.88 : hover.hovered ? 1.07 : 1
                     Behavior on scale { NumberAnimation { duration: 110 } }
                     MaterialSymbol {
@@ -285,7 +333,9 @@ Rectangle {
                     TapHandler {
                         id: tap
                         onTapped: {
-                            if (key.index === 0) deck.player?.previous()
+                            if (deck.idleBitChord)
+                                controls.send(key.index)
+                            else if (key.index === 0) deck.player?.previous()
                             else if (key.index === 1) deck.player?.togglePlaying()
                             else deck.player?.next()
                         }

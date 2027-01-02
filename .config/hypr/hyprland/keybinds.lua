@@ -17,10 +17,10 @@ local qsIsAlive = "qs -c $qsConfig ipc show >/dev/null 2>&1"
 hl.bind("SUPER + Tab", hl.dsp.global("quickshell:overviewWorkspacesToggle"), { description = "Shell: Toggle overview" })
 
 hl.bind("SUPER + SUPER_R", hl.dsp.exec_cmd(qsIsAlive .. " || pkill fuzzel || fuzzel"))
-hl.bind("ALT + S", hl.dsp.exec_cmd("brave --app=https://chatgpt.com"), { description = "App: ChatGPT" })
-hl.bind("ALT + A", hl.dsp.exec_cmd("brave --app=https://gemini.google.com"), { description = "App: Gemini" })
-hl.bind("ALT + Z", hl.dsp.exec_cmd("brave --app=https://youtube.com"), { description = "App: YouTube" })
-hl.bind("ALT + C", hl.dsp.exec_cmd("brave --app=https://music.youtube.com"), { description = "App: YouTube Music" })
+hl.bind("ALT + S", hl.dsp.exec_cmd("env GTK_THEME=JangirDusk brave --app=https://chatgpt.com"), { description = "App: ChatGPT" })
+hl.bind("ALT + A", hl.dsp.exec_cmd("env GTK_THEME=JangirDusk brave --app=https://gemini.google.com"), { description = "App: Gemini" })
+hl.bind("ALT + Z", hl.dsp.exec_cmd("env GTK_THEME=JangirDusk brave --app=https://youtube.com"), { description = "App: YouTube" })
+hl.bind("ALT + C", hl.dsp.exec_cmd("env GTK_THEME=JangirDusk brave --app=https://music.youtube.com"), { description = "App: YouTube Music" })
 --hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 --hl.bind("SUPER_R", hl.dsp.global("quickshell:workspaceNumber"), { ignore_mods = true, transparent = true })
 --hl.bind("SUPER_L", hl.dsp.global("quickshell:workspaceNumber"),
@@ -29,13 +29,11 @@ hl.bind("ALT + C", hl.dsp.exec_cmd("brave --app=https://music.youtube.com"), { d
 --  { ignore_mods = true, transparent = true, release = true })
 -- whatsapp
 hl.bind("ALT + X", hl.dsp.exec_cmd("$HOME/.local/bin/whatsapp-web"), { description = "App: WhatsApp Web" })
--- Toggle or launch Qalculate with Fn + Numpad Ente
 hl.bind("SUPER + V", hl.dsp.global("quickshell:overviewClipboardToggle"))
 hl.bind("SUPER + A", hl.dsp.global("quickshell:sidebarLeftToggle"), { description = "Shell: Toggle left sidebar" })
 hl.bind("SUPER + ALT + A", hl.dsp.global("quickshell:sidebarLeftToggleDetach"))
 hl.bind("SUPER + Period", hl.dsp.global("quickshell:overviewEmojiToggle"))
-hl.bind("ALT + R", hl.dsp.exec_cmd("pkill -x qalculate-gtk || qalculate-gtk"), { description = "App: Qalculate" })
-hl.bind("SUPER + O", hl.dsp.global("quickshell:sidebarLeftToggle"))
+hl.bind("ALT + R", hl.dsp.exec_cmd("$HOME/.local/bin/toggle-qalculate"), { description = "App: Qalculate" })
 hl.bind("SUPER + N", hl.dsp.global("quickshell:sidebarRightToggle"), { description = "Shell: Toggle island controls" })
 hl.bind("SUPER + Slash", hl.dsp.exec_cmd("$HOME/.config/hypr/custom/scripts/shortcut-list"), { description = "Shell: Toggle cheatsheet" })
 hl.bind("SUPER + K", hl.dsp.global("quickshell:oskToggle"), { description = "Shell: Toggle on-screen keyboard" })
@@ -165,15 +163,14 @@ hl.bind(
 	{ locked = true, description = "Utilities: Screenshot >> clipboard" }
 )
 hl.bind(
-	"CTRL + Print",
-	hl.dsp.exec_cmd(
-		"mkdir -p $(xdg-user-dir PICTURES)/Screenshots && "
-			.. grimhyprctl
-			.. " $(xdg-user-dir PICTURES)/Screenshots/Screenshot_\"$(date '+%Y-%m-%d_%H.%M.%S')\".png"
-	),
-	{ locked = true, non_consuming = true, description = "Utilities: Screenshot >> clipboard & file" }
+    "CTRL + Print",
+    hl.dsp.exec_cmd(
+        [=[dir="$(xdg-user-dir PICTURES)/Screenshots" && mkdir -p "$dir" && ]=]
+        .. [=[file="$dir/Screenshot_$(date +%Y-%m-%d_%H.%M.%S).png" && ]=]
+        .. grimhyprctl .. [=[ "$file" && wl-copy --type image/png < "$file"]=]
+    ),
+    { locked = true, non_consuming = true, description = "Utilities: Screenshot >> clipboard & file" }
 )
-hl.bind("CTRL + Print", hl.dsp.exec_cmd(grimhyprctl .. " - | wl-copy"), { locked = true, non_consuming = true })
 --# AI
 hl.bind(
 	"SUPER + SHIFT + ALT + mouse:273",
@@ -466,7 +463,7 @@ hl.bind(
 --##! Apps
 --##! Apps
 --hl.bind("SUPER + B", hl.dsp.exec_cmd(brave), { description = "App: brave" })
-hl.bind("SUPER + B", hl.dsp.exec_cmd("brave"), { description = "App: brave" })
+hl.bind("SUPER + B", hl.dsp.exec_cmd("sh -c 'if command -v brave >/dev/null; then GTK_THEME=JangirDusk brave; else firefox; fi'"), { description = "App: brave" })
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(terminal), { description = "App: Terminal" })
 hl.bind("SUPER + T", hl.dsp.exec_cmd(terminal))
 hl.bind("CTRL + ALT + T", hl.dsp.exec_cmd(terminal))

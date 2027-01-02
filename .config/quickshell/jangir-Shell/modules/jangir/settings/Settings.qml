@@ -108,6 +108,8 @@ Scope {
             }
 
             Keys.onTabPressed: (event) => {
+            const settingsContent = contentLoader.item
+            if (!settingsContent) return
             const count = settingsContent.pages.length;
             settingsContent.currentPage = (settingsContent.currentPage + 1) % count;
             settingsContent.showingProfile = false;
@@ -115,6 +117,8 @@ Scope {
         }
 
         Keys.onBacktabPressed: (event) => {
+            const settingsContent = contentLoader.item
+            if (!settingsContent) return
             const count = settingsContent.pages.length;
             settingsContent.currentPage = (settingsContent.currentPage - 1 + count) % count;
             settingsContent.showingProfile = false;
@@ -160,8 +164,10 @@ Scope {
                 }
             }
 
-            SettingsContent {
-                id: settingsContent
+            Loader {
+                id: contentLoader
+                active: panelWindow.visible
+                source: "SettingsContent.qml"
                 anchors.fill: parent
             }
         }

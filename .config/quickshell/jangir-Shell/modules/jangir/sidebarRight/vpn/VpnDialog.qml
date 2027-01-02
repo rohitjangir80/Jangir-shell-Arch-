@@ -10,11 +10,14 @@ import Quickshell
 WindowDialog {
     id: root
     cardAccent: Island.Theme.controlAccent(2)
-    cardRadius: Math.min(30, (Island.Theme.panelSkin?.radius ?? 18) + 6)
+    cardRadius: Island.Theme.dialogRadius
     backgroundWidth: Math.min(416, Math.max(1, width - 16))
-    backgroundHeight: Vpn.profiles.length === 0 ? 330 : 480
+    resizeWhileOpen: true
+    backgroundHeight: Vpn.profiles.length === 0 ? 330 : Math.min(600, 2 * Appearance.rounding.large + 120
+                               + Math.max(76, Math.ceil(profilesView.contentHeight)))
 
     IslandDialogHeading {
+        itemCount: profilesView.count
         icon: "vpn_key"
         accent: root.cardAccent
         text: Translation.tr("VPN")
@@ -75,7 +78,7 @@ WindowDialog {
         Layout.rightMargin: 12 - Appearance.rounding.large
 
         clip: true
-        spacing: 6
+        spacing: Island.Theme.dialogSpacing
 
         model: ScriptModel {
             values: Vpn.profiles
@@ -95,20 +98,25 @@ WindowDialog {
     }
     WindowDialogButtonRow {
         DialogButton {
+            Layout.fillWidth: Island.Theme.dialogCards
+            buttonRadius: Island.Theme.dialogCards ? 18 : 6
+            colBackground: Qt.alpha(root.cardAccent, Island.Theme.dialogCards ? 0.12 : 0)
             buttonText: Translation.tr("Import")
             onClicked: Vpn.pickAndImport()
         }
 
         Item {
+            visible: !Island.Theme.dialogCards
             Layout.fillWidth: true
         }
 
         DialogButton {
+            Layout.fillWidth: Island.Theme.dialogCards
             colBackground: root.cardAccent
             colBackgroundHover: Qt.lighter(root.cardAccent, 1.08)
             colRipple: Qt.darker(root.cardAccent, 1.12)
             colText: Island.Theme.panelInk
-            buttonRadius: Math.min(18, Island.Theme.panelSkin?.radius ?? 18)
+            buttonRadius: Island.Theme.dialogCards ? 18 : 6
             buttonText: Translation.tr("Done")
             onClicked: root.dismiss()
         }

@@ -15,6 +15,7 @@ Item {
     property bool profile: false
     function showStyles() { chooser.open() }
     readonly property var skin: Styles.current(Config.options.settings.panelTheme)
+    readonly property bool emberHome: skin.name === "Ember" && currentPage === homePage && !profile
     readonly property bool rail: !!skin.rail
     readonly property bool compact: !rail && width < 1140
     function tone(value) {
@@ -66,6 +67,11 @@ Item {
     Component.onCompleted: { Wallpapers.load(); forceActiveFocus() }
     Keys.onPressed: event => {
         const key = event.key
+        if (emberHome && (key === Qt.Key_Tab || key === Qt.Key_Backtab)) {
+            homeLoader.item?.cycle(key === Qt.Key_Backtab)
+            event.accepted = true
+            return
+        }
         if (key === Qt.Key_Escape) {
             if (search.activeFocus || search.text) { search.clear(); root.forceActiveFocus() }
             else GlobalStates.settingsOpen = false
@@ -151,6 +157,7 @@ Item {
         anchors { left: sidebar.visible ? sidebar.right : parent.left; leftMargin: 22; right: parent.right; rightMargin: 24; top: parent.top; topMargin: 19; bottom: parent.bottom; bottomMargin: 20 }
         spacing: 12
         RowLayout {
+            visible: !root.emberHome
             Layout.fillWidth: true
             spacing: 9
             UserAvatar {
@@ -266,7 +273,22 @@ Item {
             id: homeLoader
             Layout.fillWidth: true; Layout.fillHeight: true
             active: root.currentPage === root.homePage; visible: active
-            sourceComponent: root.profile || root.skin.name === "Classic" ? oldHome : studioHome
+            sourceComponent: root.emberHome ? ember : root.profile || root.skin.name === "Classic" ? oldHome : studioHome
+            Component {
+                id: ember
+                Item {
+                    readonly property bool typing: false
+                    function cycle(back) { dashboard.cycle(back) }
+                    EmberDashboard {
+                        id: dashboard
+                        pager: root
+                        transformOrigin: Item.TopLeft
+                        scale: Math.min(1, parent.width/1100, parent.height/690)
+                        width: parent.width/scale
+                        height: parent.height/scale
+                    }
+                }
+            }
             Component { id: studioHome; DashboardStudio { pager: root } }
             Component { id: oldHome; DashboardHomePage { pager: root; staggerMs: root.staggerMs } }
         }

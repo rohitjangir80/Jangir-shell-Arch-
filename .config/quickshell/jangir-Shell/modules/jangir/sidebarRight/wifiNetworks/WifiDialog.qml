@@ -11,13 +11,17 @@ import Quickshell
 WindowDialog {
     id: root
     cardAccent: Island.Theme.controlAccent(0)
-    cardRadius: Math.min(30, (Island.Theme.panelSkin?.radius ?? 18) + 6)
+    cardRadius: Island.Theme.dialogRadius
     backgroundWidth: Math.min(416, Math.max(1, width - 16))
-    backgroundHeight: 600
+    resizeWhileOpen: true
+    // Reserve space for the title, dividers and actions independently of the viewport.
+    backgroundHeight: Math.min(600, 2 * Appearance.rounding.large + 120
+                               + Math.max(76, Math.ceil(networksView.contentHeight)))
 
     IslandDialogHeading {
         icon: "wifi"
         accent: root.cardAccent
+        itemCount: networksView.count
         text: Translation.tr("Connect to Wi-Fi")
     }
     WindowDialogSeparator {
@@ -42,7 +46,8 @@ WindowDialog {
         Layout.rightMargin: 12 - Appearance.rounding.large
 
         clip: true
-        spacing: 6
+        spacing: Island.Theme.dialogSpacing
+        boundsBehavior: Flickable.StopAtBounds
 
         StyledText {
             anchors.centerIn: parent
@@ -67,6 +72,9 @@ WindowDialog {
     }
     WindowDialogButtonRow {
         DialogButton {
+            Layout.fillWidth: Island.Theme.dialogCards
+            colBackground: Qt.alpha(root.cardAccent, Island.Theme.dialogCards ? 0.12 : 0)
+            buttonRadius: Island.Theme.dialogCards ? 18 : 6
             buttonText: Translation.tr("Details")
             onClicked: {
                 Quickshell.execDetached(["bash", "-c", `${Network.ethernet ? Config.options.apps.networkEthernet : Config.options.apps.network}`]);
@@ -75,6 +83,7 @@ WindowDialog {
         }
 
         Item {
+            visible: !Island.Theme.dialogCards
             Layout.fillWidth: true
         }
 
@@ -83,7 +92,8 @@ WindowDialog {
             colBackgroundHover: Qt.lighter(root.cardAccent, 1.08)
             colRipple: Qt.darker(root.cardAccent, 1.12)
             colText: Island.Theme.panelInk
-            buttonRadius: Math.min(18, Island.Theme.panelSkin?.radius ?? 18)
+            Layout.fillWidth: Island.Theme.dialogCards
+            buttonRadius: Island.Theme.dialogCards ? 18 : 6
             buttonText: Translation.tr("Done")
             onClicked: root.dismiss()
         }

@@ -84,6 +84,23 @@ Scope {
     }
 
     Connections {
+        target: Audio.source?.audio ?? null
+        function onMutedChanged() {
+            if (!Audio.source?.ready || GlobalStates.screenLocked) return
+            if (!Config.options.island.enabled) {
+                const muted = Audio.source.audio.muted
+                Quickshell.execDetached(["notify-send", "--transient", "-t", "1400",
+                    "-i", muted ? "microphone-sensitivity-muted" : "audio-input-microphone",
+                    muted ? "Mic muted" : "Mic on"])
+                return
+            }
+            root.protectionMessage = ""
+            root.currentIndicator = "mic"
+            root.triggerOsd()
+        }
+    }
+
+    Connections {
         // Listen to protection triggers
         target: Audio
         function onSinkProtectionTriggered(reason) {
@@ -95,7 +112,7 @@ Scope {
 
     Loader {
         id: osdLoader
-        active: GlobalStates.osdVolumeOpen && (!Config.options.island.enabled ||
+        active: GlobalStates.osdVolumeOpen && root.currentIndicator !== "mic" && (!Config.options.island.enabled ||
             !["brightness", "volume"].includes(root.currentIndicator) || root.protectionMessage !== "")
 
         sourceComponent: PanelWindow {

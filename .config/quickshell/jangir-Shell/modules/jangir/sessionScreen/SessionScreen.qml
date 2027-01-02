@@ -40,6 +40,7 @@ Scope {
 
         sourceComponent: PanelWindow { // Session menu
             id: sessionRoot
+            readonly property bool radial: Config.options.settings.sessionStyle === "orbit"
             screen: root.focusedScreen
             visible: sessionLoader.active
 
@@ -71,7 +72,17 @@ Scope {
                 }
             }
 
+            Loader {
+                anchors.fill: parent
+                active: sessionRoot.radial
+                sourceComponent: OrbitSession {
+                    actions: [sessionLock, sessionSleep, sessionLogout, sessionHibernate, sessionReboot, sessionShutdown]
+                    onDismissed: sessionRoot.hide()
+                }
+            }
+
             Rectangle {
+                visible: !sessionRoot.radial
                 anchors.centerIn: parent
                 width: contentColumn.implicitWidth + 48
                 height: contentColumn.implicitHeight + 44
@@ -86,6 +97,7 @@ Scope {
 
             ColumnLayout { // Content column
                 id: contentColumn
+                visible: !sessionRoot.radial
                 anchors.centerIn: parent
                 spacing: 15
 
@@ -150,7 +162,7 @@ Scope {
 
                     SessionActionButton {
                         id: sessionLock
-                        focus: sessionRoot.visible
+                        focus: sessionRoot.visible && !sessionRoot.radial
                         buttonIcon: "lock"
                         buttonText: Translation.tr("Lock")
                         onClicked: {
@@ -287,7 +299,9 @@ Scope {
 
             ColumnLayout {
                 anchors {
-                    top: contentColumn.bottom
+                    top: sessionRoot.radial ? undefined : contentColumn.bottom
+                    bottom: sessionRoot.radial ? parent.bottom : undefined
+                    bottomMargin: 12
                     topMargin: 32
                     horizontalCenter: contentColumn.horizontalCenter
                 }

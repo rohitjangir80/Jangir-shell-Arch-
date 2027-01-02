@@ -6,6 +6,7 @@ import Quickshell.Io
 import qs
 import qs.services
 import qs.modules.common
+import qs.modules.common.widgets as Widgets
 import qs.modules.jangir.bar as Bar
 import qs.modules.jangir.sidebarRight as Controls
 import "."
@@ -15,9 +16,11 @@ PanelWindow {
     readonly property var prefs: Config.options.island
     readonly property bool expanded: GlobalStates.sidebarRightOpen
     readonly property bool showingOsd: GlobalStates.osdVolumeOpen &&
-        ["volume", "brightness"].includes(GlobalStates.osdIndicatorType)
+        ["volume", "brightness", "mic"].includes(GlobalStates.osdIndicatorType)
     readonly property bool fullscreen: WM.fullscreenOnMonitor(panel.screen?.name)
-    readonly property bool revealed: expanded || showingOsd ||
+    readonly property bool showingPopups: GlobalStates.islandNotifications && !GlobalStates.screenLocked && !Notifications.popupInhibited
+        && Notifications.popupList.length > 0
+    readonly property bool revealed: expanded || motion > 0 || showingOsd || showingPopups ||
         (!fullscreen && (!prefs.autoHide || pointer.hovered || linger.running))
     // Keep the outgoing tab until the close transition finishes.
     property string renderedPage: "controls"
@@ -26,6 +29,7 @@ PanelWindow {
         value: GlobalStates.islandPage
         restoreMode: Binding.RestoreNone
     }
+    readonly property bool warp: renderedPage === "warp"
     readonly property bool screenTime: renderedPage === "screentime"
     readonly property bool cleanupActive: renderedPage === "cleanup"
     readonly property bool inbox: renderedPage === "notifications"
@@ -34,11 +38,21 @@ PanelWindow {
     property real motion: expanded ? 1 : 0
     readonly property real expansion: Math.max(0, Math.min(1, motion))
     readonly property real stretch: Math.max(0, Math.min(1.25, motion))
+    readonly property string transitionStyle: prefs.transitionStyle
+    function segment(start, end) {
+        const t = Math.max(0, Math.min(1, (expansion - start) / (end - start)))
+        return t * t * (3 - 2 * t)
+    }
+    readonly property real widthProgress: transitionStyle === "unfold" ? segment(0, 0.42)
+        : transitionStyle === "sweep" ? segment(0.18, 1) : stretch
+    readonly property real heightProgress: transitionStyle === "unfold" ? segment(0.32, 1)
+        : transitionStyle === "sweep" ? segment(0, 0.52)
+        : transitionStyle === "cascade" ? segment(0, 0.64) : stretch
     property real reveal: revealed ? 1 : 0
     Behavior on motion {
         NumberAnimation {
             duration: panel.expanded ? panel.motionMs : Math.round(panel.motionMs * 135/170)
-            easing.type: Easing.BezierSpline
+            easing.type: panel.transitionStyle === "morph" ? Easing.BezierSpline : Easing.Linear
             easing.bezierCurve: panel.motionCurve
         }
     }
@@ -46,11 +60,11 @@ PanelWindow {
         NumberAnimation { duration: panel.revealed ? 115 : 100; easing.type: Easing.OutQuad }
     }
     readonly property int headerHeight: showingOsd ? 48 : 10
-    readonly property int controlsHeight: Math.max(controls.dialogOpen ? (controls.showNightLightDialog ? 720 : 620) : 0,
+    readonly property int controlsHeight: Math.max(controls.dialogHeight,
         Math.ceil(controls.contentHeight) + (controls.editMode ? 94 : 0))
     readonly property int inboxHeight: Math.min(460, 184 + Notifications.appNameList.length * 90)
     readonly property int bodyHeight: Math.min(height, headerHeight + 52 +
-        (cleanupActive ? 508 : inbox ? inboxHeight : screenTime ? 450 : controlsHeight))
+        (warp ? 328 : cleanupActive ? 508 : inbox ? inboxHeight : screenTime ? 450 : controlsHeight))
     property real pageHeight: bodyHeight
     Behavior on pageHeight {
         enabled: panel.expanded && panel.expansion === 1
@@ -62,6 +76,7 @@ PanelWindow {
     }
     IpcHandler {
         target: "island"
+        function warp(): void { GlobalStates.openIsland("warp") }
         function cleanup(): void { GlobalStates.openIsland("cleanup") }
         function controls(): void { GlobalStates.openIsland("controls") }
         function screentime(): void { GlobalStates.openIsland("screentime") }
@@ -73,7 +88,7 @@ PanelWindow {
         function close(): void { panel.closeControls() }
     }
     readonly property int compactWidth: Math.ceil((bar.requiredWidth + 40) / 16) * 16
-    readonly property int openWidth: Math.min(screen.width - 20, Config.options.sidebar.quickSliders.enable && prefs.panelLayout === "split" && renderedPage === "controls" && !controls.editMode && prefs.enabled ? 610 : 488)
+    readonly property int openWidth: Math.min(screen.width - 20, Config.options.sidebar.quickSliders.enable && prefs.panelLayout === "console" && renderedPage === "controls" && !controls.editMode && prefs.enabled ? 610 : 488)
     // Keep the layer surface stable. Only the visible portion accepts pointer input.
     implicitWidth: Math.min(screen.width, Math.max(768, openWidth))
     implicitHeight: Math.min(screen.height - 16, 1040)
@@ -92,8 +107,8 @@ PanelWindow {
         z: 100
         anchors.horizontalCenter: parent.horizontalCenter
         y: panel.prefs.bottom ? panel.height - height : 0
-        width: panel.expanded ? panel.openWidth : panel.compactWidth
-        height: panel.expanded ? panel.bodyHeight : panel.fullscreen ? 0 : panel.revealed ? 44 : 4
+        width: surface.width
+        height: panel.expanded || panel.showingPopups ? surface.height : panel.fullscreen ? 0 : panel.revealed ? 44 : 4
         HoverHandler {
             id: pointer
             blocking: false
@@ -137,20 +152,27 @@ PanelWindow {
         anchors.margins: -18
         z: 1
         enabled: false
-        visible: panel.prefs.orbitGlow && panel.reveal > 0
+        readonly property bool usePanelBorder: (panel.expanded || panel.motion > 0) && panel.renderedPage === "controls" && panel.prefs.panelBorder !== "follow"
+        visible: panel.reveal > 0 && (usePanelBorder ? panel.prefs.panelBorder !== "off" : panel.prefs.orbitGlow)
         opacity: surface.opacity
         readonly property vector2d extent: Qt.vector2d(width, height)
         readonly property real corner: Math.min(surface.radius, surface.height / 2)
         readonly property color tint: panel.rim
         readonly property color accent: panel.rimEnd
+        readonly property real frost: panel.prefs.panelBlur ? 1 : 0
+        readonly property string effectName: usePanelBorder ? panel.prefs.panelBorder : panel.prefs.edgeAnimation
+        readonly property real mode: ({
+            orbit: 0, rail: 1, pulse: 2, comets: 3, marquee: 4, tide: 5,
+            fireflies: 6, silk: 7, twin: 8, dashes: 9, eclipse: 10, prism: 11
+        })[effectName] ?? 0
         property real phase: 0
-        fragmentShader: Qt.resolvedUrl("orbit.frag.qsb")
+        fragmentShader: Qt.resolvedUrl("island-border.frag.qsb")
         UniformAnimator {
             target: orbit
             uniform: "phase"
             from: 0
             to: 1
-            duration: 9400
+            duration: orbit.mode >= 7 ? 4400 : orbit.mode === 6 ? 7200 : orbit.mode === 0 ? 9400 : orbit.mode === 3 ? 5600 : 3600
             loops: Animation.Infinite
             running: orbit.visible
         }
@@ -158,39 +180,39 @@ PanelWindow {
     Rectangle {
         id: surface
         anchors.horizontalCenter: parent.horizontalCenter
-        // Move a fixed-height rail at the edge. Only the panel morph changes its bounds.
+        // Keep the rail pinned to the screen edge as notifications grow inward.
+        readonly property real baseHeight: Math.max(44, Math.min(panel.height, 44 + (panel.pageHeight - 44) * panel.heightProgress))
+        property real popupExtent: panel.showingPopups
+            ? Math.min(Math.max(64, popups.contentHeight) + 14, 348, Math.max(0, panel.height - 44)) : 0
+        Behavior on popupExtent {
+            enabled: !GlobalStates.screenLocked
+            NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+        }
+        property real railWidth: panel.showingPopups ? Math.max(panel.compactWidth, Appearance.sizes.notificationPopupWidth + 24) : panel.compactWidth
+        Behavior on railWidth { NumberAnimation { duration: 190; easing.type: Easing.OutCubic } }
         y: panel.prefs.bottom ? panel.height - height + offset : -offset
         readonly property real offset: (1 - panel.reveal) * 38
-        width: Math.min(panel.width, panel.compactWidth + (panel.openWidth - panel.compactWidth) * panel.stretch)
-        height: Math.max(44, Math.min(panel.height, 44 + (panel.pageHeight - 44) * panel.stretch))
+        width: Math.min(panel.width, railWidth + (panel.openWidth - railWidth) * panel.widthProgress)
+        height: Math.min(panel.height, baseHeight + popupExtent)
         opacity: panel.reveal
         visible: opacity > 0
         clip: true
         readonly property real restRadius: Theme.finish?.radius ?? 20
-        radius: restRadius + panel.expansion * ((Theme.panelSkin ? Theme.panelSkin.radius + 7 : Theme.finish ? restRadius + 6 : 28) - restRadius)
-        color: Theme.background
+        radius: restRadius + panel.expansion * ((Theme.styledPanel ? Theme.cardRadius : Theme.panelSkin ? Theme.panelSkin.radius + 7 : Theme.finish ? restRadius + 6 : 28) - restRadius)
+        // Fade the surface only. Text and interactive tiles stay legible.
+        readonly property real railAlpha: Theme.finish?.glass ?? 1
+        readonly property real panelAlpha: 1 - Math.max(0, Math.min(100, panel.prefs.panelTransparency))/100
+        color: Theme.alpha(Theme.background, railAlpha + (panelAlpha - railAlpha) * panel.expansion)
         border.width: 1
         border.color: Theme.alpha(panel.rim, Theme.finish ? 0.57 : 0.42)
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: 1
-            radius: parent.radius
-            visible: false
-            opacity: panel.expansion
-            gradient: Gradient {
-                GradientStop { position: 0; color: Theme.alpha(Theme.panelAccent, Theme.panelSkin?.wash ?? 0) }
-                GradientStop { position: 0.52; color: "transparent" }
-                GradientStop { position: 1; color: Theme.alpha(Theme.panelEnd, Theme.panelSkin?.wash ?? 0) }
-            }
-        }
         Keys.onEscapePressed: panel.closeControls()
         Rectangle {
             anchors.fill: parent
             anchors.margins: 1
             radius: parent.radius
-            opacity: 0
+            opacity: (1 - panel.expansion) * (Theme.finish ? 1 : 0)
             gradient: Gradient {
-                orientation: Theme.finish && Theme.style !== "glacier" ? Gradient.Horizontal : Gradient.Vertical
+                orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: Theme.alpha(Theme.edge, Theme.finish ? 0.26 - panel.expansion * 0.12 : 0.12) }
                 GradientStop { position: 0.45; color: Theme.alpha(Theme.primary, 0.015) }
                 GradientStop { position: 1; color: Theme.finish ? Theme.alpha(Theme.tail, 0.24 - panel.expansion * 0.14) : Theme.alpha(Theme.secondary, 0.08) }
@@ -200,8 +222,8 @@ PanelWindow {
             visible: !!Theme.finish
             anchors.horizontalCenter: parent.horizontalCenter
             y: panel.prefs.bottom ? 1 : parent.height - height - 1
-            width: parent.width * (Theme.style === "ember" ? 0.34 : 0.78)
-            height: Theme.style === "ember" ? 2 : 1
+            width: parent.width * (Theme.style === "sundial" ? 0.34 : 0.78)
+            height: Theme.style === "sundial" ? 2 : 1
             radius: 1
             gradient: Gradient {
                 orientation: Gradient.Horizontal
@@ -213,7 +235,7 @@ PanelWindow {
         }
         TapHandler {
             acceptedButtons: Qt.RightButton
-            enabled: !panel.expanded
+            enabled: !panel.expanded && !panel.showingPopups
             onTapped: panel.showSettings()
         }
         Bar.NetworkSpeed {
@@ -242,7 +264,8 @@ PanelWindow {
             osdType: GlobalStates.osdIndicatorType
             osdValue: osdType === "brightness" ? (Brightness.getMonitorForScreen(panel.screen)?.brightness ?? 0)
                                               : isMuted ? 0 : Audio.value
-            osdLabel: osdType === "volume" && isMuted ? "Muted" : ""
+            osdLabel: osdType === "mic" ? (Audio.source?.audio?.muted ? "Mic muted" : "Mic on")
+                : osdType === "volume" && isMuted ? "Muted" : ""
             currentVolume: Audio.value
             isMuted: Audio.sink?.audio?.muted ?? false
             hasBattery: Battery.available
@@ -251,6 +274,7 @@ PanelWindow {
             batteryPct: Battery.percentage * 100
             isAudioPlaying: MprisController.activePlayer?.isPlaying ?? false
             matrixStreamEnabled: panel.prefs.animatedDots
+            railMotion: panel.prefs.railMotion
             visualizerEnabled: panel.prefs.visualizer
             cavaBars: GlobalStates.visualizerPoints.slice(0, 8).map(v => Math.min(1, v / 1000))
             onClockClicked: GlobalStates.sidebarRightOpen = !panel.expanded
@@ -261,8 +285,13 @@ PanelWindow {
             width: panel.openWidth - 24
             height: panel.bodyHeight - panel.headerHeight - 10
             anchors.horizontalCenter: parent.horizontalCenter
-            y: panel.prefs.bottom ? 10 : panel.headerHeight
-            opacity: Math.max(0, (panel.expansion - 0.25) / 0.75)
+            y: panel.prefs.bottom ? surface.height - surface.baseHeight + 10 : panel.headerHeight
+            opacity: panel.transitionStyle === "morph" ? Math.max(0, (panel.expansion - 0.25) / 0.75)
+                : panel.transitionStyle === "unfold" ? panel.segment(0.32, 0.74) : panel.segment(0.1, 0.55)
+            transform: Translate {
+                x: panel.transitionStyle === "sweep" ? (1 - panel.segment(0.12, 1)) * panel.openWidth : 0
+                y: panel.transitionStyle === "unfold" ? (panel.prefs.bottom ? 1 : -1) * 70 * (1 - panel.heightProgress) : 0
+            }
             visible: opacity > 0
             enabled: panel.expanded
             RowLayout {
@@ -281,6 +310,12 @@ PanelWindow {
                 IslandAction { label: "Cleanup"; icon: "cleaning_services"; selected: panel.cleanupActive; onClicked: GlobalStates.islandPage = "cleanup" }
                 IslandAction { label: "Time"; icon: "hourglass_top"; selected: panel.screenTime; onClicked: GlobalStates.islandPage = "screentime" }
                 IslandAction { label: ""; icon: "close"; Layout.fillWidth: false; implicitWidth: 34; onClicked: panel.closeControls() }
+            }
+            WarpPage {
+                anchors.fill: parent
+                anchors.margins: 8
+                anchors.topMargin: 46
+                visible: panel.warp && panel.expanded
             }
             CleanupPage {
                 anchors.fill: parent
@@ -307,11 +342,25 @@ PanelWindow {
             Controls.SidebarRightContent {
                 id: controls
                 islandControls: true
+                entrance: panel.transitionStyle === "cascade" ? panel.expansion : 1
                 anchors.fill: parent
                 anchors.topMargin: 42
                 sidebarWidth: width
                 visible: panel.renderedPage === "controls"
             }
+        }
+
+        Widgets.NotificationListView {
+            id: popups
+            popup: true
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: Math.max(1, surface.width - 24)
+            height: Math.max(1, surface.popupExtent - 14)
+            y: panel.prefs.bottom ? 10 : surface.height - surface.popupExtent + 4
+            visible: panel.showingPopups
+            clip: true
+            verticalLayoutDirection: panel.prefs.bottom ? ListView.BottomToTop : ListView.TopToBottom
+            onCountChanged: if (count > 0 && !dragging) Qt.callLater(positionViewAtBeginning)
         }
     }
 }

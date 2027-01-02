@@ -28,7 +28,8 @@ Singleton {
         }
     }
     readonly property bool matching: Config.options.background.widgets.matchWallpaperColors
-    readonly property bool sampleNeeded: matching || Config.options.island.panelWallpaperColors || GlobalStates.settingsOpen
+    readonly property bool sampleNeeded: matching || Config.options.island.panelStyle === "wallpaper"
+        || Config.options.island.orbitGlow || GlobalStates.settingsOpen
     readonly property string wallpaper: Config.options.background.wallpaperPath
     readonly property string artwork: /\.(mp4|webm|mkv|avi|mov)$/i.test(wallpaper)
         ? Config.options.background.thumbnailPath : wallpaper

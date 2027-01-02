@@ -20,14 +20,18 @@ Item {
     readonly property var toplevels: ToplevelManager.toplevels
     // Clamp to avoid lock-screen temp workspace (2147483647 - N) leaking into UI
     readonly property int effectiveActiveWorkspaceId: Math.max(1, Math.min(100, monitor?.activeWorkspace?.id ?? 1))
+    readonly property bool atlas: Config.options.overview.style === "atlas"
     readonly property int workspacesShown: Config.options.overview.rows * Config.options.overview.columns
+    readonly property int cols: Config.options.overview.columns
+    readonly property int rowCount: Config.options.overview.rows
     readonly property int workspaceGroup: Math.floor((effectiveActiveWorkspaceId - 1) / workspacesShown)
-    property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor.name)
+    property bool monitorIsFocused: (Hyprland.focusedMonitor?.name == monitor?.name)
     property var windows: HyprlandData.windowList
     property var windowByAddress: HyprlandData.windowByAddress
     property var windowAddresses: HyprlandData.addresses
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
-    property real scale: Config.options.overview.scale
+    property real previewScale: Config.options.overview.scale
+    property real scale: atlas ? previewScale : Config.options.overview.scale
     readonly property color accent: Appearance.colors.colPrimary
     readonly property color ink: Appearance.m3colors.darkmode ? "#f5f1ff" : "#201e30"
     readonly property int captionHeight: workspaceImplicitWidth >= 88 ? 42 : 24
@@ -40,12 +44,16 @@ Item {
         const name = cls.split(".").pop().replace(/[-_]+/g," ")
         return name.charAt(0).toUpperCase()+name.slice(1)
     }
-    property real workspaceImplicitWidth: (monitorData?.transform % 2 === 1) ? 
-        ((monitor.height - monitorData?.reserved[0] - monitorData?.reserved[2]) * root.scale / monitor.scale) :
-        ((monitor.width - monitorData?.reserved[0] - monitorData?.reserved[2]) * root.scale / monitor.scale)
-    property real workspaceImplicitHeight: (monitorData?.transform % 2 === 1) ? 
-        ((monitor.width - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / monitor.scale) :
-        ((monitor.height - monitorData?.reserved[1] - monitorData?.reserved[3]) * root.scale / monitor.scale)
+    // Monitor metadata can arrive after the overview is mapped.
+    readonly property var reserved: monitorData?.reserved ?? [0, 0, 0, 0]
+    readonly property bool rotated: monitorData?.transform % 2 === 1
+    readonly property real pixelScale: monitor?.scale || 1
+    readonly property real workspaceImplicitWidth: Math.max(1,
+        ((rotated ? monitor?.height : monitor?.width) || screen.width * pixelScale)
+        - (reserved[0] ?? 0) - (reserved[2] ?? 0)) * root.scale / pixelScale
+    readonly property real workspaceImplicitHeight: Math.max(1,
+        ((rotated ? monitor?.width : monitor?.height) || screen.height * pixelScale)
+        - (reserved[1] ?? 0) - (reserved[3] ?? 0)) * root.scale / pixelScale
     property real largeWorkspaceRadius: 19
     property real smallWorkspaceRadius: 17
 
@@ -65,17 +73,17 @@ Item {
     
     function getWsRow(ws) {
         // 1-indexed workspace, 0-indexed row
-        var normalRow = Math.floor((ws - 1) / Config.options.overview.columns) % Config.options.overview.rows;
-        return (Config.options.overview.orderBottomUp ? Config.options.overview.rows - normalRow - 1 : normalRow);
+        var normalRow = Math.floor((ws - 1) / root.cols) % root.rowCount;
+        return (Config.options.overview.orderBottomUp ? root.rowCount - normalRow - 1 : normalRow);
     }
     function getWsColumn(ws) {
         // 1-indexed workspace, 0-indexed column
-        var normalCol = (ws - 1) % Config.options.overview.columns;
-        return (Config.options.overview.orderRightLeft ? Config.options.overview.columns - normalCol - 1 : normalCol);
+        var normalCol = (ws - 1) % root.cols;
+        return (Config.options.overview.orderRightLeft ? root.cols - normalCol - 1 : normalCol);
     }
     function getWsInCell(ri, ci) {
         // 1-indexed workspace, 0-indexed row and column index
-        return (Config.options.overview.orderBottomUp ? Config.options.overview.rows - ri - 1 : ri) * Config.options.overview.columns + (Config.options.overview.orderRightLeft ? Config.options.overview.columns - ci - 1 : ci) + 1
+        return (Config.options.overview.orderBottomUp ? root.rowCount - ri - 1 : ri) * root.cols + (Config.options.overview.orderRightLeft ? root.cols - ci - 1 : ci) + 1
     }
 
     Item {
@@ -90,11 +98,11 @@ Item {
 
             z: root.workspaceZ
             anchors.centerIn: parent
-            implicitWidth: Config.options.overview.columns * (root.workspaceImplicitWidth + root.workspaceSpacing) - root.workspaceSpacing
-            implicitHeight: Config.options.overview.rows * root.stride - root.workspaceSpacing
+            implicitWidth: root.cols * (root.workspaceImplicitWidth + root.workspaceSpacing) - root.workspaceSpacing
+            implicitHeight: root.rowCount * root.stride - root.workspaceSpacing
 
             Repeater {
-                model: Config.options.overview.rows
+                model: root.rowCount
                 delegate: Item {
                     id: row
                     required property int index
@@ -103,12 +111,13 @@ Item {
                     y: index * root.stride
 
                     Repeater { // Workspace repeater
-                        model: Config.options.overview.columns
+                        model: root.cols
                         Item {
                             id: workspace
                             required property int index
                             x: index * (root.workspaceImplicitWidth + root.workspaceSpacing)
                             readonly property int workspaceValue: root.workspaceGroup * root.workspacesShown + root.getWsInCell(row.index,index)
+                            visible: workspaceValue <= (root.workspaceGroup + 1) * root.workspacesShown
                             readonly property bool selected: workspaceValue === root.effectiveActiveWorkspaceId
                             readonly property var apps: (root.windows ?? []).filter(w => w.workspace?.id === workspaceValue).sort((a,b) => a.focusHistoryID-b.focusHistoryID)
                             readonly property bool lit: selected || hoveredWhileDragging
@@ -124,6 +133,9 @@ Item {
                                 anchors.margins: hover.hovered ? -7 : -4
                                 Behavior on anchors.margins { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
                                 radius: 21
+                                border.width: workspace.lit ? 2 : 1
+                                border.color: workspace.lit ? Qt.alpha(Appearance.colors.colOnPrimary, 0.55)
+                                    : Qt.alpha(root.accent, hover.hovered ? 0.9 : 0.48)
                                 color: workspace.lit ? root.accent : Qt.tint(Appearance.m3colors.darkmode ? "#191924" : "#faf8ff",Qt.alpha(root.accent,0.11))
                                 Behavior on color { ColorAnimation { duration: 190 } }
                             }
@@ -135,7 +147,7 @@ Item {
                                 Image {
                                     anchors.fill: parent
                                     source: Config.options.background.wallpaperPath
-                                    sourceSize.width: Math.ceil(workspace.width*1.25)
+                                    sourceSize.width: root.atlas ? 480 : Math.ceil(workspace.width*1.25)
                                     asynchronous: true
                                     fillMode: Image.PreserveAspectCrop
                                     scale: hover.hovered ? 1.12 : 1
@@ -271,9 +283,9 @@ Item {
                     // Radius
                     property real minRadius: Appearance.rounding.small
                     property bool workspaceAtLeft: workspaceColIndex === 0
-                    property bool workspaceAtRight: workspaceColIndex === Config.options.overview.columns - 1
+                    property bool workspaceAtRight: workspaceColIndex === root.cols - 1
                     property bool workspaceAtTop: workspaceRowIndex === 0
-                    property bool workspaceAtBottom: workspaceRowIndex === Config.options.overview.rows - 1
+                    property bool workspaceAtBottom: workspaceRowIndex === root.rowCount - 1
                     property bool workspaceAtTopLeft: (workspaceAtLeft && workspaceAtTop) 
                     property bool workspaceAtTopRight: (workspaceAtRight && workspaceAtTop) 
                     property bool workspaceAtBottomLeft: (workspaceAtLeft && workspaceAtBottom) 
@@ -311,7 +323,7 @@ Item {
                         hoverEnabled: true
                         onEntered: hovered = true // For hover color change
                         onExited: hovered = false // For hover color change
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | (root.atlas ? Qt.RightButton : 0)
                         drag.target: parent
                         onPressed: (mouse) => {
                             root.draggingFromWorkspace = windowData?.workspace.id
@@ -388,6 +400,9 @@ Item {
                             if (event.button === Qt.LeftButton) {
                                 GlobalStates.overviewOpen = false
                                 Hyprland.dispatch(`hl.dsp.focus({ window = "address:${windowData.address}" })`)
+                                event.accepted = true
+                            } else if (root.atlas && event.button === Qt.RightButton) {
+                                Hyprland.dispatch(`hl.dsp.window.move({ workspace = "special:special", follow = false, window = "address:${windowData.address}" })`)
                                 event.accepted = true
                             } else if (event.button === Qt.MiddleButton) {
                                 Hyprland.dispatch(`hl.dsp.window.close({ window = "address:${windowData.address}" })`)

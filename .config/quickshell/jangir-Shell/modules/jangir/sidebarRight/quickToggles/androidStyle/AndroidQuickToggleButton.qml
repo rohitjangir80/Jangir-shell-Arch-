@@ -22,6 +22,12 @@ GroupButton {
     property bool isUnused: false 
     property var gridRef: null
 
+    readonly property string arrangement: gridRef?.arrangement ?? "custom"
+    readonly property bool stacked: arrangement === "keycaps"
+    readonly property real entrance: Math.max(0, Math.min(1, ((gridRef?.entrance ?? 1) - 0.21 - Math.min(buttonIndex, 11) * 0.037) / 0.38))
+    readonly property bool linear: arrangement === "console"
+    readonly property bool pill: arrangement === "ribbon"
+    readonly property bool labeled: expandedSize || stacked || linear || pill
     signal openMenu()
 
     property QuickToggleModel toggleModel
@@ -41,7 +47,10 @@ GroupButton {
     property bool settlePending: false
     property point settleScenePos: Qt.point(0, 0)
 
-    transform: Translate { x: root.dragOffsetX; y: root.dragOffsetY }
+    transform: Translate {
+        x: root.dragOffsetX
+        y: root.dragOffsetY + (Config.options.island.bottom ? 1 : -1) * 62 * Math.pow(1 - root.entrance, 2)
+    }
 
     ParallelAnimation {
         id: settleAnim
@@ -79,11 +88,7 @@ GroupButton {
     Behavior on baseHeight {
         animation: Appearance.animation.elementMove.numberAnimation.createObject(this)
     }
-    opacity: 0
-    Component.onCompleted: { opacity = 1 }
-    Behavior on opacity {
-        animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
-    }
+    opacity: entrance
 
     enabled: available || editMode
     padding: 6
@@ -91,25 +96,37 @@ GroupButton {
     verticalPadding: padding
 
     readonly property color activeAccent: Island.Theme.controlAccent(buttonIndex)
-    colBackground: Island.Theme.panelSkin && toggled ? Qt.alpha(activeAccent, 0.17) : Island.Theme.tile
-    colBackgroundToggled: expandedSize ? colBackground : activeAccent
-    colBackgroundToggledHover: expandedSize ? colBackgroundHover : Qt.lighter(activeAccent, 1.08)
-    colBackgroundToggledActive: expandedSize ? colBackgroundHover : Qt.darker(activeAccent, 1.08)
-    buttonRadius: Island.Theme.panelSkin?.radius ?? 17
+    colBackground: linear ? "transparent" : toggled ? Qt.alpha(activeAccent, 0.17) : Island.Theme.tile
+    colBackgroundToggled: labeled ? colBackground : activeAccent
+    colBackgroundToggledHover: labeled ? colBackgroundHover : Qt.lighter(activeAccent, 1.08)
+    colBackgroundToggledActive: labeled ? colBackgroundHover : Qt.darker(activeAccent, 1.08)
+    buttonRadius: stacked ? 19 : linear ? 8 : pill ? baseHeight / 2 : Island.Theme.panelSkin?.radius ?? 17
     buttonRadiusPressed: Math.max(6, buttonRadius - 2)
     property color colText: Qt.alpha(Appearance.colors.colOnLayer2, enabled ? 1 : 0.45)
     property color colIcon: toggled ? Island.Theme.panelInk : colText
 
     onClicked: {
-        if (root.expandedSize && root.altAction) root.altAction();
+        if (root.labeled && root.altAction) root.altAction();
         else root.mainAction();
     }
 
-    contentItem: RowLayout {
-        spacing: 4
+    Rectangle {
+        visible: root.stacked || root.linear
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: root.stacked ? parent.width * 0.66 : parent.width - 12
+        height: root.stacked ? 3 : 1
+        radius: 2
+        color: Qt.alpha(root.activeAccent, root.stacked && root.toggled ? 0.88 : 0.2)
+    }
+
+    contentItem: GridLayout {
+        columns: root.stacked ? 1 : 3
+        columnSpacing: root.pill ? 10 : 4
+        rowSpacing: 0
         anchors {
-            centerIn: root.expandedSize ? undefined : parent
-            fill: root.expandedSize ? parent : undefined
+            centerIn: root.labeled ? undefined : parent
+            fill: root.labeled ? parent : undefined
             leftMargin: root.horizontalPadding
             rightMargin: root.horizontalPadding
         }
@@ -117,13 +134,14 @@ GroupButton {
         MouseArea {
             id: iconMouseArea
             hoverEnabled: true
-            acceptedButtons: (root.expandedSize && root.altAction) ? Qt.LeftButton : Qt.NoButton
+            acceptedButtons: (root.labeled && root.altAction) ? Qt.LeftButton : Qt.NoButton
             Layout.alignment: Qt.AlignHCenter
-            Layout.fillHeight: true
+            Layout.fillHeight: !root.stacked
+            Layout.preferredHeight: root.stacked ? 32 : -1
             Layout.topMargin: root.verticalPadding
             Layout.bottomMargin: root.verticalPadding
             implicitHeight: iconBackground.implicitHeight
-            implicitWidth: iconBackground.implicitWidth
+            implicitWidth: root.stacked ? 36 : iconBackground.implicitWidth
             cursorShape: Qt.PointingHandCursor
             onClicked: root.mainAction()
 
@@ -131,22 +149,22 @@ GroupButton {
                 id: iconBackground
                 anchors.fill: parent
                 implicitWidth: height
-                radius: Island.Theme.panelSkin?.badge ?? height / 2
-                color: !root.expandedSize ? "transparent" : root.toggled ? root.activeAccent : Qt.alpha(root.colText, 0.12)
+                radius: root.stacked ? 12 : root.linear || root.pill ? height / 2 : Island.Theme.panelSkin?.badge ?? height / 2
+                color: !root.labeled ? "transparent" : root.toggled ? root.activeAccent : Qt.alpha(root.colText, 0.12)
                 Behavior on radius { animation: Appearance.animation.elementMove.numberAnimation.createObject(this) }
                 Behavior on color { animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this) }
 
                 MaterialSymbol {
                     anchors.centerIn: parent
                     fill: root.toggled ? 1 : 0
-                    iconSize: root.expandedSize ? 22 : 24
+                    iconSize: root.labeled ? 22 : 24
                     color: root.colIcon
                     text: root.buttonIcon
                 }
 
                 Loader {
                     anchors.fill: parent
-                    active: (root.expandedSize && root.altAction)
+                    active: (root.labeled && root.altAction)
                     sourceComponent: Rectangle {
                         radius: iconBackground.radius
                         color: ColorUtils.transparentize(root.colIcon, iconMouseArea.containsPress ? 0.88 : iconMouseArea.containsMouse ? 0.95 : 1)
@@ -159,7 +177,7 @@ GroupButton {
         Loader {
             Layout.alignment: Qt.AlignVCenter
             Layout.fillWidth: true
-            visible: root.expandedSize
+            visible: root.labeled
             active: visible
             sourceComponent: Column {
                 spacing: -2
@@ -168,18 +186,42 @@ GroupButton {
                     font.pixelSize: Appearance.font.pixelSize.smallie
                     font.weight: 600
                     color: root.colText
+                    horizontalAlignment: root.stacked ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
                     text: root.name
                 }
                 StyledText {
-                    visible: root.statusText
+                    visible: !root.stacked && !!root.statusText
                     anchors { left: parent.left; right: parent.right }
                     font { pixelSize: Appearance.font.pixelSize.smaller; weight: 400 }
                     color: root.colText
+                    horizontalAlignment: root.stacked ? Text.AlignHCenter : Text.AlignLeft
                     elide: Text.ElideRight
                     opacity: 0.72
                     text: root.statusText
                 }
+            }
+        }
+        MaterialSymbol {
+            visible: (root.linear || root.pill) && !!root.altAction
+            text: "chevron_right"
+            iconSize: 20
+            color: root.colText
+        }
+        Rectangle {
+            visible: root.linear && !root.altAction
+            implicitWidth: 34
+            implicitHeight: 20
+            radius: 10
+            color: root.toggled ? root.activeAccent : Qt.alpha(root.colText, 0.22)
+            Rectangle {
+                x: root.toggled ? 17 : 3
+                y: 3
+                width: 14
+                height: 14
+                radius: 7
+                color: root.toggled ? Island.Theme.panelInk : root.colText
+                Behavior on x { NumberAnimation { duration: 140 } }
             }
         }
     }

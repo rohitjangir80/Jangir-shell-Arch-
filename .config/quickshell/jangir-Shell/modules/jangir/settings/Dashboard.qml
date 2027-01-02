@@ -47,7 +47,7 @@ Scope {
                 anchors.fill: parent
                 active: window.settled
 
-                sourceComponent: DashboardContent {}
+                source: "DashboardContent.qml"
             }
         }
     }

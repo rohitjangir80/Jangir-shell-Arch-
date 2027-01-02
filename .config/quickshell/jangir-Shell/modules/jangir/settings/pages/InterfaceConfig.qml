@@ -1,4 +1,5 @@
 import QtQuick
+import "../../../common/PanelStyles.js" as PanelStyles
 import QtQuick.Layouts
 import qs
 import qs.services
@@ -185,6 +186,21 @@ ContentPage {
                         { displayName: Translation.tr("Dashboard"), icon: "dashboard", value: "dashboard" }
                     ]
                 }
+                ConfigComboBox {
+                    Layout.fillWidth: true
+                    buttonIcon: "dashboard"
+                    text: Translation.tr("Settings panel style")
+                    currentValue: Config.options.settings.panelTheme
+                    model: PanelStyles.styles.map(s => ({displayName:s.name,value:s.name}))
+                    onSelected: v => { Config.options.settings.panelTheme = v; Config.options.settings.style = "dashboard" }
+                }
+                ConfigSelectionArray {
+                    text: Translation.tr("Wlogout style")
+                    icon: "power_settings_new"
+                    currentValue: Config.options.settings.sessionStyle
+                    options: [{displayName:"Classic grid",icon:"grid_view",value:"grid"},{displayName:"Orbit",icon:"orbit",value:"orbit"}]
+                    onSelected: v => Config.options.settings.sessionStyle = v
+                }
                 ConfigSelectionArray {
                     enabled: Config.options.settings.style === "dashboard"
                     text: Translation.tr("Dashboard animation speed")
@@ -316,6 +332,53 @@ ContentPage {
             }
         }
     
+        ContentSection {
+            icon: "album"
+            shape: MaterialShape.Shape.Gem
+            title: Translation.tr("Music panel")
+            GroupedList {
+                ConfigComboBox {
+                    buttonIcon: "graphic_eq"
+                    text: Translation.tr("Player style")
+                    currentValue: Config.options.sidebar.musicStyle
+                    model: SettingsQuickControls.controls["interface:musicStyle"].options
+                    onSelected: value => Config.options.sidebar.musicStyle = value
+                }
+                ConfigComboBox {
+                    buttonIcon: "animation"
+                    text: Translation.tr("Open & close animation")
+                    currentValue: Config.options.sidebar.musicMotion
+                    model: SettingsQuickControls.controls["interface:musicMotion"].options
+                    onSelected: value => Config.options.sidebar.musicMotion = value
+                }
+                ConfigComboBox {
+                    buttonIcon: "graphic_eq"
+                    text: Translation.tr("Equalizer bars")
+                    currentValue: Config.options.sidebar.musicBars
+                    model: SettingsQuickControls.controls["interface:musicBars"].options
+                    onSelected: value => Config.options.sidebar.musicBars = value
+                }
+                ConfigSwitch {
+                    buttonIcon: "auto_awesome"
+                    text: Translation.tr("Orbiting stars")
+                    checked: Config.options.sidebar.musicStars
+                    onCheckedChanged: Config.options.sidebar.musicStars = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "album"
+                    text: Translation.tr("Disc and album animation")
+                    checked: Config.options.sidebar.musicArtMotion
+                    onCheckedChanged: Config.options.sidebar.musicArtMotion = checked
+                }
+                ConfigSwitch {
+                    buttonIcon: "lock"
+                    text: Translation.tr("Lock music panel position")
+                    checked: Config.options.sidebar.musicLocked
+                    onCheckedChanged: Config.options.sidebar.musicLocked = checked
+                }
+            }
+        }
+
         ContentSection { // I see that for many the overview is important, I put it first why not
             visible: WM.compositor !== "niri"
             icon: "overview_key"
@@ -338,6 +401,13 @@ ContentPage {
                     onCheckedChanged: {
                         Config.options.overview.centerIcons = checked;
                     }
+                }
+                ConfigSwitch {
+                    visible: Config.options.overview.style === "atlas"
+                    buttonIcon: "lock"
+                    text: Translation.tr("Lock Atlas position")
+                    checked: Config.options.overview.atlasLocked
+                    onCheckedChanged: Config.options.overview.atlasLocked = checked
                 }
                 ConfigSpinBox {
                     icon: "loupe"
@@ -363,6 +433,7 @@ ContentPage {
                             icon: "grid_on",
                             value: "default"
                         },
+                        { displayName: "Atlas", icon: "dashboard", value: "atlas" },
                         {
                             displayName: Translation.tr("Niri Like"),
                             icon: "mobiledata_arrows",
@@ -717,6 +788,13 @@ ContentPage {
                         checked: Config.options.lock.centerClock
                         onCheckedChanged: { Config.options.lock.centerClock = checked }
                     }
+                    ConfigComboBox {
+                        text: Translation.tr("Lock screen clock color")
+                        buttonIcon: "palette"
+                        currentValue: Config.options.lock.clockColor
+                        model: ["","#ffffff","#171627","#89e9de","#ffb4ce","#fdce80","#b6adff"].map(v => ({displayName: v || "Auto", value: v}))
+                        onSelected: v => { Config.options.lock.clockColor = v }
+                    }
                     ConfigSwitch {
                         buttonIcon: "info"
                         text: Translation.tr('Show "Locked" text')
@@ -1001,7 +1079,7 @@ ContentPage {
                     buttonIcon: "view_carousel"
                     text: Translation.tr("Wallpaper picker style")
                     currentValue: Config.options.wallpaperSelector.pickerStyle
-                    model: ["Classic","Fan","Cinema","Ribbon","Stack"].map(v => ({displayName:v,value:v}))
+                    model: ["Classic","Fan","Cinema","Ribbon","Stack","Coverflow"].map(v => ({displayName:v,value:v}))
                     onSelected: v => Config.options.wallpaperSelector.pickerStyle = v
                 }
                 ConfigSwitch {

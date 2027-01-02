@@ -15,15 +15,26 @@ Item {
         objects: [root.node]
     }
 
-    implicitHeight: rowLayout.implicitHeight
+    property bool islandDialog: false
+    readonly property bool cards: islandDialog && Island.Theme.dialogCards
+    readonly property bool compact: islandDialog && Island.Theme.dialogCompact
+    readonly property bool metered: islandDialog && Island.Theme.dialogStyle === "signal"
+    implicitHeight: rowLayout.implicitHeight + (cards ? 20 : 0)
+    Rectangle {
+        anchors.fill: parent
+        radius: 18
+        visible: root.cards
+        color: Island.Theme.tile
+    }
 
     RowLayout {
         id: rowLayout
         anchors.fill: parent
-        spacing: 6
+        anchors.margins: root.cards ? 10 : 0
+        spacing: root.cards ? 12 : 6
 
         MouseArea {
-            property real size: 36
+            property real size: root.compact ? 26 : 36
             Layout.alignment: Qt.AlignHCenter | Qt.AlignVCenter
             Layout.preferredWidth: size
             Layout.preferredHeight: size
@@ -103,11 +114,18 @@ Item {
                 highlightColor: Island.Theme.controlAccent(1)
                 handleColor: highlightColor
                 trackColor: Qt.alpha(highlightColor, 0.16)
-                trackRadius: 9
+                trackRadius: root.metered ? 2 : 9
+                stopIndicatorValues: root.metered ? [0.2, 0.4, 0.6, 0.8, 1] : [1]
                 value: root.node?.audio.volume ?? 0
                 onMoved: root.node.audio.volume = value
-                configuration: StyledSlider.Configuration.S
+                configuration: root.compact ? StyledSlider.Configuration.XS : StyledSlider.Configuration.S
             }
+        }
+        StyledText {
+            visible: root.metered
+            text: Math.round((root.node?.audio?.volume ?? 0) * 100) + "%"
+            font.pixelSize: 12
+            font.family: "monospace"
         }
     }
 }

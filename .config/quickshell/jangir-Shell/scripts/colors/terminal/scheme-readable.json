@@ -1,0 +1,38 @@
+{
+    "dark": {
+        "term0": "#11151B",
+        "term1": "#FF808B",
+        "term2": "#88D991",
+        "term3": "#F5C873",
+        "term4": "#80BBFF",
+        "term5": "#D49AFF",
+        "term6": "#66D6D8",
+        "term7": "#EAF1FA",
+        "term8": "#A2AFC3",
+        "term9": "#FFA6AB",
+        "term10": "#AEF0B0",
+        "term11": "#FFE29C",
+        "term12": "#ADD6FF",
+        "term13": "#E4BFFF",
+        "term14": "#9BF2EF",
+        "term15": "#FFFFFF"
+    },
+    "light": {
+        "term0": "#FDF9F3",
+        "term1": "#FF6188",
+        "term2": "#A9DC76",
+        "term3": "#FC9867",
+        "term4": "#FFD866",
+        "term5": "#F47FD4",
+        "term6": "#78DCE8",
+        "term7": "#333034",
+        "term8": "#121212",
+        "term9": "#FF6188",
+        "term10": "#A9DC76",
+        "term11": "#FC9867",
+        "term12": "#FFD866",
+        "term13": "#F47FD4",
+        "term14": "#78DCE8",
+        "term15": "#333034"
+    }
+}

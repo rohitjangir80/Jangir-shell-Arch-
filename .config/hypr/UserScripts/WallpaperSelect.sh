@@ -5,7 +5,7 @@
 # WALLPAPERS PATH
 terminal=kitty
 PICTURES_DIR="$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME/Pictures")"
-wallDIR="/home/jangir/Pictures/wallpapers/"
+wallDIR="$HOME/Pictures/Wallpapers/"
 SCRIPTSDIR="$HOME/.config/hypr/scripts"
 wallpaper_current="$HOME/.config/hypr/wallpaper_effects/.wallpaper_current"
 

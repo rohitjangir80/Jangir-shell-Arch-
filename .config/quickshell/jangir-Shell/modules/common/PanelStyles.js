@@ -7,6 +7,7 @@ var styles = [
     {name:"Blueprint", a:"#82baff", b:"#7ceaff", radius:6, rail:true},
     {name:"Sandstone", a:"#efc394", b:"#e1937b", radius:16, rail:true},
     {name:"Wallpaper", radius:21},
+    {name:"Ember", a:"#eda59a", b:"#60d7c4", radius:20, rail:true},
     {name:"Classic", radius:21, rail:true}
 ]
 function current(name) {

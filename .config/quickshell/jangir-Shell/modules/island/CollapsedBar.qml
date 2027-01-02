@@ -1,5 +1,7 @@
 import qs
 import qs.services
+import qs.modules.common
+import qs.modules.common.widgets as Widgets
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Shapes
@@ -23,11 +25,21 @@ Item {
         if (Audio.sink?.audio) Audio.sink.audio.muted = !Audio.sink.audio.muted
     }
 
-    readonly property real requiredWidth: {
-        if (root.islandStyle === "orbital") return (orbitalItem && orbitalItem.width > 0) ? Math.ceil(orbitalItem.width + 16) : 340
-        if (root.islandStyle === "minimal_rail") return (minimalRailItem && minimalRailItem.width > 0) ? Math.ceil(minimalRailItem.width + 16) : 586
-        return (prismBladeItem && prismBladeItem.width > 0) ? Math.ceil(prismBladeItem.width + 16) : 384
+    readonly property bool sundial: islandStyle === "sundial"
+    readonly property bool sonar: islandStyle === "sonar"
+    readonly property bool animatedStyle: ["braid", "starfall", "resonance"].includes(islandStyle)
+    readonly property bool compactStyle: sundial || sonar || animatedStyle
+    readonly property string glassMotion: Theme.finish?.inner ?? ""
+    property real innerPhase: 0
+    NumberAnimation on innerPhase {
+        running: (root.animatedStyle || root.glassMotion !== "") && root.matrixStreamEnabled && standardContainer.visible
+        from: 0
+        to: 1
+        readonly property string pattern: root.glassMotion || root.islandStyle
+        duration: pattern === "starfall" ? 3200 : pattern === "braid" ? 2600 : 1800
+        loops: Animation.Infinite
     }
+    readonly property real requiredWidth: Math.ceil((compactStyle ? compactRow.implicitWidth : minimalRailItem.width) + 16)
     implicitWidth: requiredWidth
     implicitHeight: 36
     clip: false
@@ -44,23 +56,7 @@ Item {
     property string ramString: "RAM 5.6 GB"
     property string netDownString: "0B"
     property string netUpString: "0B"
-    readonly property string dayOfWeek: {
-        var d = new Date()
-        var days = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"]
-        return days[d.getDay()]
-    }
-
-    readonly property var wsLabels: {
-        if (root.islandStyle === "orbital") return ["1", "2", "3", "4", "5"]
-        if (root.islandStyle === "minimal_rail") return ["✦", "◈", "◆", "❖", "⬡"]
-        return ["01", "02", "03", "04", "05"]
-    }
-
-    readonly property string effectiveVizStyle: {
-        if (root.visualizerStyle && root.visualizerStyle !== "wave") return root.visualizerStyle
-        if (root.islandStyle === "minimal_rail") return "hairline"
-        return "wave"
-    }
+    readonly property string dayOfWeek: Qt.formatDate(DateTime.clock.date, "ddd").toUpperCase()
 
     property bool hasNotification: false
     property var currentNotification: null
@@ -89,7 +85,9 @@ Item {
     property var cavaBars: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
     property bool visualizerEnabled: true
     property string visualizerStyle: "wave"
-    property string islandStyle: "prism_blade"
+    property string islandStyle: "minimal_rail"
+    property string railMotion: "stream"
+
     property real surfaceOpacity: 0.84
     property int visualizerBarCount: 8
     property real animProgress: 0.0
@@ -125,13 +123,7 @@ Item {
     signal minimalClockHovered(bool hovered)
     property bool isWorkspaceAreaHovered: false
 
-    function updateWsHoverState() {
-        var h = false
-        if (typeof wsPrismHover !== "undefined" && wsPrismHover && wsPrismHover.hovered) h = true
-        if (typeof wsOrbitalHover !== "undefined" && wsOrbitalHover && wsOrbitalHover.hovered) h = true
-        if (typeof wsMinimalHover !== "undefined" && wsMinimalHover && wsMinimalHover.hovered) h = true
-        root.isWorkspaceAreaHovered = h
-    }
+    function updateWsHoverState() { root.isWorkspaceAreaHovered = wsMinimalHover.hovered }
 
     function svgUrl(svgContent) {
         return "data:image/svg+xml;utf8," + encodeURIComponent(svgContent)
@@ -384,713 +376,146 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
-        // ═════════════════════════════════════════════════════════════════════
-        // STYLE 1: PRISM BLADE (ARCHITECTURAL SQUIRCLE HUD & TELEMETRY CORE)
-        // ═════════════════════════════════════════════════════════════════════
-        Item {
-            id: prismBladeItem
+        Row {
+            id: compactRow
             anchors.centerIn: parent
-            width: Math.max(352, prismContentRow.implicitWidth + 24)
             height: 36
-            clip: false
-            visible: root.islandStyle !== "orbital" && root.islandStyle !== "minimal_rail"
+            spacing: root.sundial ? 14 : 10
+            visible: root.compactStyle
 
-            // Ambient accent underglow
             Rectangle {
-                anchors.centerIn: parent
-                width: parent.width + 4
-                height: parent.height + 4
-                radius: 13
-                color: Theme.alpha(Theme.accent, 0.10)
-                z: -2
-            }
-
-            // Precision squircle obsidian shell
-            Rectangle {
-                anchors.fill: parent
-                radius: 11
-                color: Theme.alpha(Theme.background, root.surfaceOpacity)
-                border.color: Theme.alpha(Theme.accent, 0.44)
-                border.width: 1.1
-            }
-
-            // Specular optical catchlight along top bezel
-            Rectangle {
-                anchors.top: parent.top
-                anchors.topMargin: 1
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: Math.max(48, parent.width - 36)
-                height: 1
-                radius: 0.5
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "transparent" }
-                    GradientStop { position: 0.25; color: Theme.alpha(Theme.foreground, 0.16) }
-                    GradientStop { position: 0.50; color: Theme.alpha(Theme.accent, 0.48) }
-                    GradientStop { position: 0.75; color: Theme.alpha(Theme.foreground, 0.16) }
-                    GradientStop { position: 1.0; color: "transparent" }
-                }
-            }
-
-            // Subtle bottom accent razor accent bar under center telemetry core
-            Rectangle {
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 1
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: 44
-                height: 1.5
-                radius: 0.75
-                color: Theme.alpha(Theme.accent, 0.45)
-            }
-
-            Row {
-                id: prismContentRow
-                anchors.centerIn: parent
-                spacing: 8
-                height: parent.height
-                clip: false
-
-                // ── ZONE 1: RECESSED TABULAR WORKSPACE MATRIX ────────────────
-                Rectangle {
-                    id: wsClusterPrism
-                    visible: root.pillWorkspaces
-                    width: 124
-                    height: 26
-                    radius: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.alpha(Theme.surface, 0.62)
-                    border.color: Theme.alpha(Theme.foreground, 0.08)
-                    border.width: 1
-                    clip: false
-
-                    HoverHandler {
-                        id: wsPrismHover
-                        onHoveredChanged: root.updateWsHoverState()
-                    }
-
-                    WheelHandler {
-                        onWheel: function(event) {
-                            var delta = (event.angleDelta.y > 0) ? -1 : 1
-                            var nextWs = Math.max(1, Math.min(5, root.activeWorkspace + delta))
-                            root.switchWorkspace(nextWs)
-                        }
-                    }
-
-                    Row {
-                        spacing: 2
-                        height: parent.height
-                        anchors.centerIn: parent
-
-                        Repeater {
-                            model: 5
-                            Item {
-                                readonly property int wsId: index + 1
-                                readonly property bool isActive: (root.activeWorkspace === wsId)
-                                readonly property bool isOccupied: (root.occupiedWorkspaces && root.occupiedWorkspaces.indexOf(wsId) !== -1)
-                                readonly property int winCount: (root.wsWindowCounts && root.wsWindowCounts[wsId]) ? root.wsWindowCounts[wsId] : 0
-                                readonly property string labelText: (index >= 0 && index < root.wsLabels.length) ? root.wsLabels[index] : ("0" + wsId)
-
-                                width: 22
-                                height: parent.height
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: parent.labelText
-                                    font.family: "JetBrainsMono Nerd Font, Outfit"
-                                    font.pixelSize: 10
-                                    font.weight: Font.Bold
-                                    color: parent.isOccupied ? Theme.secondary : Theme.foreground
-                                    opacity: parent.isActive ? 0.0 : (slotMousePrism.containsMouse ? 1.0 : (parent.isOccupied ? 0.92 : 0.40))
-                                    scale: slotMousePrism.containsMouse ? 1.12 : 1.0
-                                    Behavior on opacity { NumberAnimation { duration: 160 } }
-                                    Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                }
-
-                                // Window occupancy micro-pip on top-right corner of occupied inactive slots
-                                Rectangle {
-                                    anchors.top: parent.top
-                                    anchors.topMargin: 4
-                                    anchors.right: parent.right
-                                    anchors.rightMargin: 2.5
-                                    width: parent.winCount > 1 ? 6 : 3.5
-                                    height: 3.5
-                                    radius: 1.75
-                                    color: parent.winCount > 1 ? Theme.primary : Theme.accent
-                                    visible: parent.isOccupied && !parent.isActive
-                                    Behavior on width { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-                                }
-
-                                MouseArea {
-                                    id: slotMousePrism
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: function(mouse) {
-                                        mouse.accepted = true
-                                        root.switchWorkspace(parent.wsId)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Active Workspace Squircle Tile
-                    Rectangle {
-                        id: prismMedallion
-                        readonly property int targetIndex: Math.max(0, Math.min(4, root.activeWorkspace - 1))
-                        width: 22
-                        height: 20
-                        radius: 5.5
-                        color: Theme.accent
-                        z: 20
-                        y: (parent.height - height) / 2
-                        x: Math.round(3 + targetIndex * 24)
-
-                        Behavior on x {
-                            NumberAnimation {
-                                duration: 260
-                                easing.type: Easing.OutBack
-                                easing.overshoot: 1.12
-                            }
-                        }
-
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width + 4
-                            height: parent.height + 4
-                            radius: 7.5
-                            color: Theme.alpha(Theme.accent, 0.22)
-                            z: -1
-                        }
-
-                        Text {
-                            anchors.centerIn: parent
-                            text: (prismMedallion.targetIndex >= 0 && prismMedallion.targetIndex < root.wsLabels.length) ? root.wsLabels[prismMedallion.targetIndex] : ("0" + root.activeWorkspace)
-                            font.family: "JetBrainsMono Nerd Font, Outfit"
-                            font.pixelSize: 10
-                            font.weight: Font.Black
-                            color: Theme.background
-                        }
-                    }
-
-                    // Gliding bottom laser rail tracking active workspace tile
-                    Rectangle {
-                        width: 16
-                        height: 2
-                        radius: 1
-                        color: Theme.accent
-                        z: 25
-                        anchors.bottom: parent.bottom
-                        anchors.bottomMargin: -1
-                        x: prismMedallion.x + 3
-                    }
-                }
-
-                // Hairline Separator 1
-                Rectangle {
-                    width: 1
-                    height: 16
-                    color: Theme.alpha(Theme.accent, 0.25)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                // ── ZONE 2: CENTER TELEMETRY CORE (SPECTRUM WINGS + TIME/DAY) ─
-                Row {
-                    spacing: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    clip: false
-
-                    AudioVisualizer {
-                        id: prismLeftViz
-                        anchors.verticalCenter: parent.verticalCenter
-                        active: root.isAudioPlaying && root.visualizerEnabled && root.visible && (root.islandStyle !== "orbital" && root.islandStyle !== "minimal_rail")
-                        wingMode: "left"
-                        barCount: Math.max(2, Math.floor(root.visualizerBarCount / 2))
-                        style: root.effectiveVizStyle
-                        cavaValues: root.cavaBars
-                        height: 16
-                        barW: 2.4
-                        gap: 1.8
-                        visible: width > 0
-                        width: (root.isAudioPlaying && root.visualizerEnabled) ? implicitWidth : 0
-                        opacity: (root.isAudioPlaying && root.visualizerEnabled) ? Math.max(0.0, 1.0 - root.animProgress * 2.5) : 0.0
-                        clip: true
-                        Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                    }
-
+                visible: root.sundial
+                width: 32
+                height: 32
+                anchors.verticalCenter: parent.verticalCenter
+                radius: 16
+                color: Theme.edge
+                Repeater {
+                    model: 12
                     Item {
-                        visible: root.pillClock
-                        width: prismClockRow.implicitWidth
-                        height: 26
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        Row {
-                            id: prismClockRow
-                            spacing: 6
-                            anchors.centerIn: parent
-
-                            // Signature 45° angular diamond core beacon
-                            Rectangle {
-                                width: 5
-                                height: 5
-                                radius: 1
-                                rotation: 45
-                                color: Theme.accent
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            Text {
-                                text: root.timeString
-                                color: Theme.foreground
-                                font.family: "Outfit"
-                                font.pixelSize: 13
-                                font.weight: Font.Bold
-                                font.letterSpacing: 0.3
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-
-                            // Compact accented weekday chip
-                            Rectangle {
-                                width: prismDayText.implicitWidth + 8
-                                height: 15
-                                radius: 4
-                                color: Theme.alpha(Theme.accent, 0.14)
-                                border.color: Theme.alpha(Theme.accent, 0.32)
-                                border.width: 0.8
-                                anchors.verticalCenter: parent.verticalCenter
-
-                                Text {
-                                    id: prismDayText
-                                    anchors.centerIn: parent
-                                    text: root.dayOfWeek
-                                    font.family: "Outfit"
-                                    font.pixelSize: 9
-                                    font.weight: Font.Black
-                                    font.letterSpacing: 0.6
-                                    color: Theme.accent
-                                }
-                            }
-
-                            IslandMediaIndicators {
-                                isScreenRecording: root.isScreenRecording
-                                isMicActive: root.isMicActive
-                                anchors.verticalCenter: parent.verticalCenter
-                            }
-                        }
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.clockClicked()
-                        }
-                    }
-
-                    AudioVisualizer {
-                        id: prismRightViz
-                        anchors.verticalCenter: parent.verticalCenter
-                        active: root.isAudioPlaying && root.visualizerEnabled && root.visible && (root.islandStyle !== "orbital" && root.islandStyle !== "minimal_rail")
-                        wingMode: "right"
-                        barCount: Math.max(2, Math.floor(root.visualizerBarCount / 2))
-                        style: root.effectiveVizStyle
-                        cavaValues: root.cavaBars
-                        height: 16
-                        barW: 2.4
-                        gap: 1.8
-                        visible: width > 0
-                        width: (root.isAudioPlaying && root.visualizerEnabled) ? implicitWidth : 0
-                        opacity: (root.isAudioPlaying && root.visualizerEnabled) ? Math.max(0.0, 1.0 - root.animProgress * 2.5) : 0.0
-                        clip: true
-                        Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                        Behavior on opacity { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
-                    }
-                }
-
-                // Hairline Separator 2
-                Rectangle {
-                    width: 1
-                    height: 16
-                    color: Theme.alpha(Theme.accent, 0.25)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                // ── ZONE 3: RIGHT RECESSED UTILITY MICRO-BAY ─────────────────
-                Rectangle {
-                    height: 26
-                    width: prismRightRow.implicitWidth + 14
-                    radius: 7
-                    anchors.verticalCenter: parent.verticalCenter
-                    color: Theme.alpha(Theme.surface, 0.62)
-                    border.color: Theme.alpha(Theme.foreground, 0.08)
-                    border.width: 1
-                    clip: false
-
-                    Row {
-                        id: prismRightRow
-                        anchors.centerIn: parent
-                        spacing: 7
-
-                        // A. Interactive Volume Trigger + Inline Micro-Gauge
-                        Item {
-                            visible: root.pillVolume
-                            width: 36
-                            height: 20
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            Row {
-                                anchors.centerIn: parent
-                                spacing: 4
-
-                                Image {
-                                    width: 13
-                                    height: 13
-                                    source: root.isMuted ? root.speakerMuteSvg : root.speakerSvg
-                                    opacity: root.isMuted ? 0.50 : 1.0
-                                    anchors.verticalCenter: parent.verticalCenter
-                                }
-
-                                Rectangle {
-                                    width: 16
-                                    height: 3.5
-                                    radius: 1.75
-                                    color: Theme.alpha(Theme.foreground, 0.20)
-                                    anchors.verticalCenter: parent.verticalCenter
-
-                                    Rectangle {
-                                        width: Math.max(root.isMuted ? 0 : 2, parent.width * (root.isMuted ? 0 : root.currentVolume))
-                                        height: parent.height
-                                        radius: parent.radius
-                                        color: Theme.accent
-                                        Behavior on width { NumberAnimation { duration: 120 } }
-                                    }
-                                }
-                            }
-
-                            WheelHandler {
-                                onWheel: function(event) {
-                                    var delta = (event.angleDelta.y > 0) ? 0.05 : -0.05
-                                    root.setVolume(root.currentVolume + delta)
-                                }
-                            }
-
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: function(mouse) {
-                                    mouse.accepted = true
-                                    root.toggleMute()
-                                }
-                            }
-                        }
-
-                        // Subtle divider
-                        Rectangle {
-                            width: 1
-                            height: 10
-                            color: Theme.alpha(Theme.foreground, 0.14)
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
-
-                        // B. Battery Pill on Laptop
-                        IslandBatteryIndicator {
-                            hasBattery: root.hasBattery && root.pillBattery
-                            batteryPct: root.batteryPct
-                            batteryStatus: root.batteryStatus
-                            isCharging: root.isCharging
-                            anchors.verticalCenter: parent.verticalCenter
-                            onClicked: root.clockClicked()
-                        }
-
-                        // C. Current System Mode Icon (Normal / Game / Class)
-                        IslandModeIndicator {
-                            iconSize: 13
-                        }
-
-                        // D. Notification Bell with Unread Badge
-                        IslandNotifBell {
-                            visible: root.pillNotifications
-                            iconSize: 13
-                            badgeHeight: 12
-                            badgeFontSize: 8
-                        }
-                    }
-                }
-            }
-        }
-
-
-
-        // ═════════════════════════════════════════════════════════════════════
-        // STYLE 2: ORBITAL SATELLITE (ACTION BUTTON & TOP-BORDER PEARL — IMAGE 2)
-        // ═════════════════════════════════════════════════════════════════════
-        Item {
-            id: orbitalItem
-            anchors.centerIn: parent
-            width: Math.max(328, orbitalContentRow.implicitWidth + 32)
-            height: 34
-            clip: false
-            visible: root.islandStyle === "orbital"
-
-            // Ambient Glow Halo
-            Rectangle {
-                anchors.centerIn: parent
-                width: parent.width + 4
-                height: parent.height + 4
-                radius: 19
-                color: Theme.alpha(Theme.accent, 0.15)
-                z: -1
-            }
-
-            // Main Pill Background
-            Rectangle {
-                anchors.fill: parent
-                radius: 17
-                color: Theme.alpha(Theme.background, root.surfaceOpacity)
-                border.color: Theme.alpha(Theme.accent, 0.55)
-                border.width: 1.2
-            }
-
-            // Main Horizontal Content Row (Matching Image 2)
-            Row {
-                id: orbitalContentRow
-                anchors.centerIn: parent
-                spacing: 10
-
-                // 1. Action Knob Button (Circle with minus inside)
-                Rectangle {
-                    width: 24
-                    height: 24
-                    radius: 12
-                    color: Theme.accent
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 9
-                        height: 2.2
-                        radius: 1.1
-                        color: Theme.background
-                    }
-
-                    MouseArea {
+                        required property int index
                         anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.clockClicked()
+                        rotation: index * 30
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: 2
+                            width: 1
+                            height: parent.index % 3 ? 2 : 4
+                            color: "#724329"
+                        }
                     }
                 }
-
-                // 2. Workspaces with Western digits 1, 2, 3, 4, 5
-                Item {
-                    id: wsClusterOrbital
-                    visible: root.pillWorkspaces
-                    width: 128
-                    height: 24
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    HoverHandler {
-                        id: wsOrbitalHover
-                        onHoveredChanged: root.updateWsHoverState()
-                    }
-
-                    WheelHandler {
-                        onWheel: function(event) {
-                            var delta = (event.angleDelta.y > 0) ? -1 : 1
-                            var nextWs = Math.max(1, Math.min(5, root.activeWorkspace + delta))
-                            root.switchWorkspace(nextWs)
+                Repeater {
+                    model: 2
+                    Item {
+                        required property int index
+                        anchors.fill: parent
+                        rotation: index ? DateTime.clock.date.getMinutes() * 6
+                                        : DateTime.hour24 * 30 + DateTime.clock.date.getMinutes() / 2
+                        Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.verticalCenter
+                            width: 2
+                            height: parent.index ? 11 : 7
+                            radius: 1
+                            color: "#3b2418"
                         }
                     }
-
-                    Row {
-                        id: slotsRowOrbital
-                        spacing: 5
-                        anchors.centerIn: parent
-                        height: parent.height
-
-                        Repeater {
-                            model: 5
-                            Item {
-                                readonly property int wsId: index + 1
-                                readonly property bool isActive: (root.activeWorkspace === wsId)
-                                readonly property bool isOccupied: (root.occupiedWorkspaces && root.occupiedWorkspaces.indexOf(wsId) !== -1)
-                                readonly property var digits: ["1", "2", "3", "4", "5"]
-                                readonly property string labelText: (index >= 0 && index < digits.length) ? digits[index] : wsId.toString()
-
-                                width: 20
-                                height: parent.height
-
-                                Text {
-                                    anchors.centerIn: parent
-                                    text: parent.labelText
-                                    font.family: "Outfit"
-                                    font.pixelSize: 12
-                                    font.weight: Font.Bold
-                                    color: parent.isOccupied ? Theme.secondary : Theme.foreground
-                                    opacity: parent.isActive ? 0.0 : (slotMouseOrbital.containsMouse ? 1.0 : (parent.isOccupied ? 0.95 : 0.65))
-                                    scale: slotMouseOrbital.containsMouse ? 1.2 : 1.0
-                                    Behavior on opacity { NumberAnimation { duration: 180 } }
-                                    Behavior on scale { NumberAnimation { duration: 140 } }
-                                }
-
-                                MouseArea {
-                                    id: slotMouseOrbital
-                                    anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: function(mouse) {
-                                        mouse.accepted = true
-                                        root.switchWorkspace(parent.wsId)
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Active Workspace Squircle Badge
+                }
+                TapHandler { onTapped: root.clockClicked() }
+            }
+            Column {
+                visible: root.sundial
+                anchors.verticalCenter: parent.verticalCenter
+                Text { text: root.dayOfWeek + "  " + root.dateString; color: Theme.foreground; font.pixelSize: 10; font.letterSpacing: 1 }
+                Text { text: root.timeString; color: Theme.foreground; font.pixelSize: 15; font.bold: true }
+                TapHandler { onTapped: root.clockClicked() }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+            }
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: root.sundial ? 3 : 0
+                Repeater {
+                    model: 5
                     Rectangle {
-                        id: orbitalMedallion
-                        readonly property int targetIndex: Math.max(0, Math.min(4, root.activeWorkspace - 1))
-                        width: 22
-                        height: 22
-                        radius: 5
-                        color: Theme.accent
-                        z: 20
-                        y: (parent.height - height) / 2
-                        x: {
-                            var sw = 20
-                            var sp = 5
-                            var totalW = 5 * sw + 4 * sp
-                            var rowStart = (parent.width - totalW) / 2
-                            var centerX = rowStart + targetIndex * (sw + sp) + sw / 2
-                            return Math.round(centerX - width / 2)
-                        }
-
-                        Behavior on x {
-                            NumberAnimation {
-                                duration: 280
-                                easing.type: Easing.OutBack
-                                easing.overshoot: 1.15
-                            }
-                        }
-
+                        id: workspace
+                        required property int index
+                        readonly property int number: index + 1 + 5 * Math.floor((Math.max(1,root.activeWorkspace) - 1) / 5)
+                        readonly property bool current: root.activeWorkspace === number
+                        width: root.sundial ? 29 : 22
+                        height: 28
+                        radius: 7
+                        color: root.sundial && current ? Theme.tail : wsHover.hovered ? Theme.alpha(Theme.edge, 0.2) : "transparent"
                         Text {
-                            readonly property var digits: ["1", "2", "3", "4", "5"]
+                            visible: root.sundial
                             anchors.centerIn: parent
-                            text: (orbitalMedallion.targetIndex >= 0 && orbitalMedallion.targetIndex < digits.length) ? digits[orbitalMedallion.targetIndex] : root.activeWorkspace.toString()
-                            font.family: "Outfit"
-                            font.pixelSize: 12
-                            font.weight: Font.Bold
-                            color: Theme.background
+                            text: workspace.number
+                            font.pixelSize: 13
+                            font.bold: workspace.current
+                            color: workspace.current ? "#301918" : Theme.foreground
                         }
-                    }
-                }
-
-                // 3. Vertical hairline divider |
-                Rectangle {
-                    width: 1
-                    height: 14
-                    color: Theme.alpha(Theme.accent, 0.40)
-                    anchors.verticalCenter: parent.verticalCenter
-                }
-
-                // 4. Notification Bell Icon with Dynamic Count Badge
-                IslandNotifBell {
-                    visible: root.pillNotifications
-                    iconSize: 14
-                    badgeHeight: 13
-                    badgeFontSize: 8
-                }
-
-                // 5. Clock Area with Media, Battery & Mode Indicators
-                Row {
-                    spacing: 6
-                    anchors.verticalCenter: parent.verticalCenter
-
-                    Text {
-                        visible: root.pillClock
-                        text: root.timeString
-                        font.family: "Outfit"
-                        font.pixelSize: 12
-                        font.weight: Font.Bold
-                        color: Theme.accent
-                        anchors.verticalCenter: parent.verticalCenter
-
-                        MouseArea {
-                            anchors.fill: parent
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.clockClicked()
+                        Rectangle {
+                            visible: root.animatedStyle
+                            anchors.centerIn: parent
+                            width: root.islandStyle === "resonance" ? 5 : workspace.current ? 14 : 6
+                            height: root.islandStyle === "resonance" && workspace.current ? 17 : 6
+                            radius: root.islandStyle === "starfall" ? 1 : 3
+                            rotation: root.islandStyle === "starfall" ? 45 : 0
+                            color: workspace.current ? Theme.edge : Theme.muted
+                            Behavior on width { NumberAnimation { duration: 165 } }
+                            Behavior on height { NumberAnimation { duration: 165 } }
                         }
-                    }
-
-                    // Live Screen Recording & Microphone Indicators beside the clock
-                    IslandMediaIndicators {
-                        isScreenRecording: root.isScreenRecording
-                        isMicActive: root.isMicActive
-                        anchors.verticalCenter: parent.verticalCenter
-                    }
-
-                    // Laptop Battery Indicator beside the clock
-                    IslandBatteryIndicator {
-                        hasBattery: root.hasBattery && root.pillBattery
-                        batteryPct: root.batteryPct
-                        batteryStatus: root.batteryStatus
-                        isCharging: root.isCharging
-                        anchors.verticalCenter: parent.verticalCenter
-                        onClicked: root.clockClicked()
-                    }
-
-                    // Active System Mode Indicator (Normal / Game / Class)
-                    IslandModeIndicator {
-                        iconSize: 13
+                        Rectangle {
+                            visible: root.sonar
+                            anchors.centerIn: parent
+                            width: workspace.current ? 15 : 5
+                            height: workspace.current ? 15 : 5
+                            radius: 8
+                            color: workspace.current ? Theme.edge : Theme.muted
+                            Behavior on width { NumberAnimation { duration: 170 } }
+                            Behavior on height { NumberAnimation { duration: 170 } }
+                            Rectangle { visible: workspace.current; anchors.centerIn: parent; width: 7; height: 7; radius: 4; color: Theme.background }
+                        }
+                        TapHandler { onTapped: root.switchWorkspace(workspace.number) }
+                        HoverHandler { id: wsHover; cursorShape: Qt.PointingHandCursor }
                     }
                 }
             }
-
-            // The Protruding Satellite Pearl (overlaps the top border right above active workspace!)
-            Item {
-                id: orbitalPearl
-                visible: root.pillWorkspaces
-                z: 40
-                width: 8
-                height: 8
-                y: -4
-                x: {
-                    var wsClusterX = (orbitalItem.width - orbitalContentRow.width) / 2 + 24 + 10
-                    return wsClusterX + orbitalMedallion.x + orbitalMedallion.width / 2 - width / 2
-                }
-
-                Behavior on x {
-                    NumberAnimation {
-                        duration: 280
-                        easing.type: Easing.OutBack
-                        easing.overshoot: 1.15
-                    }
-                }
-
-                // Diffuse glowing halo ring
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 13
-                    height: 13
-                    radius: 6.5
-                    color: Theme.alpha(Theme.accent, 0.28)
-                    border.color: Theme.alpha(Theme.accent, 0.60)
-                    border.width: 1
-                }
-
-                // Solid radiant center pearl
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 6.5
-                    height: 6.5
-                    radius: 3.25
-                    color: Theme.accent
-                }
+            WaveRail { bar: root; visible: root.sonar; anchors.verticalCenter: parent.verticalCenter }
+            InnerMotion {
+                visible: root.animatedStyle && root.matrixStreamEnabled
+                anchors.verticalCenter: parent.verticalCenter
+                design: root.islandStyle
+                phase: root.innerPhase
             }
+            Text {
+                visible: root.sonar || root.animatedStyle
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.timeString
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+                color: Theme.foreground
+                TapHandler { onTapped: root.clockClicked() }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+            }
+            InnerMotion {
+                visible: root.animatedStyle && root.matrixStreamEnabled
+                anchors.verticalCenter: parent.verticalCenter
+                design: root.islandStyle
+                phase: root.innerPhase
+                reverse: true
+            }
+            WaveRail { bar: root; visible: root.sonar; reverse: true; anchors.verticalCenter: parent.verticalCenter }
+            IslandBatteryIndicator {
+                anchors.verticalCenter: parent.verticalCenter
+                hasBattery: root.hasBattery
+                batteryPct: root.batteryPct
+                isCharging: root.isCharging
+                onClicked: root.clockClicked()
+            }
+            IslandNotifBell { anchors.verticalCenter: parent.verticalCenter; iconSize: 16 }
         }
 
-        // ═════════════════════════════════════════════════════════════════════
-        // STYLE 3: MINIMAL DUAL-RAIL (ANIMATED RYOKU MATRIX CONVEYOR STREAM)
-        // ═════════════════════════════════════════════════════════════════════
         Item {
             id: minimalRailItem
             anchors.centerIn: parent
@@ -1104,7 +529,7 @@ Item {
             component RyokuStreamBridge: Item {
                 id: bridgeItem
                 width: 76
-                height: 18
+                height: root.glassMotion ? 26 : 18
                 anchors.verticalCenter: parent.verticalCenter
                 clip: true
                 property bool reverse: false
@@ -1167,11 +592,25 @@ Item {
                     }
                 }
 
+                InnerMotion {
+                    anchors.centerIn: parent
+                    visible: root.matrixStreamEnabled && root.glassMotion !== ""
+                    design: root.glassMotion
+                    phase: root.innerPhase
+                    reverse: bridgeItem.reverse
+                    scale: Math.min(1, (bridgeItem.width - 4) / width)
+                }
+                WaveRail { bar: root;
+                    anchors.centerIn: parent
+                    reverse: bridgeItem.reverse
+                    visible: root.matrixStreamEnabled && !root.glassMotion && root.railMotion !== "stream"
+                }
+
                 // 4. Dynamic Animated Glowing Dot/Particle Nodes Traveling on the Straight Line
                 Item {
                     id: animStreamContainer
                     anchors.fill: parent
-                    visible: root.matrixStreamEnabled
+                    visible: root.matrixStreamEnabled && !root.glassMotion && root.railMotion === "stream"
                     opacity: visible ? 1.0 : 0.0
                     Behavior on opacity { NumberAnimation { duration: 180 } }
 
@@ -1181,7 +620,7 @@ Item {
                         to: 1.0
                         duration: bridgeItem.streamDuration
                         loops: Animation.Infinite
-                        running: root.matrixStreamEnabled && minimalRailItem.visible && root.visible
+                        running: animStreamContainer.visible
                         easing.type: Easing.Linear
                     }
 
@@ -1301,7 +740,7 @@ Item {
                     visible: root.pillWorkspaces
                     width: 136
                     height: 28
-                    radius: 14
+                    radius: Theme.finish?.capsule ?? 14
                     color: Theme.alpha(Theme.background, root.surfaceOpacity)
                     border.color: Theme.alpha(Theme.foreground, 0.16)
                     border.width: 1
@@ -1428,7 +867,7 @@ Item {
                     id: minimalClockModule
                     width: minimalClockRow.implicitWidth + 24
                     height: 28
-                    radius: 14
+                    radius: Theme.finish?.capsule ?? 14
                     color: clockHover.hovered ? Theme.alpha(Theme.background, Math.min(1.0, root.surfaceOpacity + 0.06)) : Theme.alpha(Theme.background, root.surfaceOpacity)
                     border.color: clockHover.hovered ? Theme.alpha(Theme.accent, 0.60) : Theme.alpha(Theme.foreground, 0.16)
                     border.width: 1
@@ -1461,7 +900,7 @@ Item {
                             id: minimalClockText
                             visible: root.pillClock
                             text: root.timeString + " • " + root.dayOfWeek
-                            color: Theme.accent
+                            color: root.glassMotion ? Theme.mix(Theme.edge, Theme.tail, 0.45) : Theme.accent
                             font.family: "Outfit"
                             font.pixelSize: 12
                             font.weight: Font.Bold
@@ -1511,7 +950,7 @@ Item {
                     id: minimalNetBadge
                     width: Math.max(120, netContentRow.implicitWidth + 20)
                     height: 28
-                    radius: 14
+                    radius: Theme.finish?.capsule ?? 14
                     color: Theme.alpha(Theme.background, root.surfaceOpacity)
                     border.color: Theme.alpha(Theme.foreground, 0.16)
                     border.width: 1
@@ -1999,7 +1438,7 @@ Item {
 
         readonly property bool isMuted: {
             if (root.osdType === "volume") return (root.osdIcon.indexOf("mute") !== -1 || root.osdLabel === "Muted")
-            if (root.osdType === "mic") return (root.osdIcon.indexOf("mute") !== -1 || root.osdLabel === "Muted")
+            if (root.osdType === "mic") return Audio.source?.audio?.muted ?? false
             return false
         }
 
@@ -2081,6 +1520,41 @@ Item {
         }
 
         Row {
+            visible: root.osdType === "mic"
+            anchors.centerIn: parent
+            spacing: 9
+            Rectangle {
+                width: 28; height: 28; radius: 14
+                color: Qt.alpha(osdRow.isMuted ? Theme.error : Theme.tail, 0.18)
+                Widgets.MaterialSymbol {
+                    anchors.centerIn: parent
+                    text: osdRow.isMuted ? "mic_off" : "mic"
+                    iconSize: 18
+                    color: osdRow.isMuted ? Theme.error : Theme.tail
+                }
+            }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: root.osdLabel
+                font.family: "Outfit"; font.pixelSize: 15; font.weight: Font.DemiBold
+                color: Theme.foreground
+            }
+        }
+
+        readonly property string design: root.osdType === "brightness" ? Config.options.island.brightnessStyle
+            : root.osdType === "volume" ? Config.options.island.volumeStyle : "classic"
+        Loader {
+            anchors.fill: parent
+            active: osdRow.visible && ["wave", "dial", "blocks"].includes(osdRow.design)
+            sourceComponent: IslandMeter {
+                design: osdRow.design
+                value: root.osdValue
+                brightness: root.osdType === "brightness"
+                muted: osdRow.isMuted
+            }
+        }
+        Row {
+            visible: root.osdType !== "mic" && !["wave", "dial", "blocks"].includes(osdRow.design)
             anchors.fill: parent
             spacing: 12
 

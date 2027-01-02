@@ -14,14 +14,14 @@ import QtQuick.Window
 import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
+import Quickshell.Wayland
 
 ShellRoot {
     id: root
 
-    property bool islandVisible: true
     IpcHandler {
         target: "desktop"
-        function toggleBar(): void { root.islandVisible = !root.islandVisible }
+        function toggleBar(): void { GlobalStates.islandVisible = !GlobalStates.islandVisible }
         function toggleTheme(): void {
             Quickshell.execDetached([Directories.wallpaperSwitchScriptPath, "--mode",
                 Appearance.m3colors.darkmode ? "light" : "dark", "--noswitch"])
@@ -32,8 +32,11 @@ ShellRoot {
     AppLauncher {}
 
     LazyLoader {
-        active: Config.ready && ((root.islandVisible && Config.options.island.enabled) || GlobalStates.sidebarRightOpen)
-        component: IslandPanel {}
+        active: Config.ready && GlobalStates.islandActive
+        // The Wayland namespace is assigned when a surface is created.
+        component: Config.options.island.panelBlur ? frostedIsland : clearIsland
+        Component { id: clearIsland; IslandPanel {} }
+        Component { id: frostedIsland; IslandPanel { WlrLayershell.namespace: "jangir-Shell-island-frost" } }
     }
 
     Process {
@@ -65,9 +68,18 @@ ShellRoot {
         ConflictKiller.load()
         Cliphist.refresh()
         Wallpapers.load()
-        Football.load()
-        Updates.load()
-        LyricsService.restartLyrics()
+    }
+
+    // Leave the first frames available for the desktop and island.
+    Timer {
+        interval: 750
+        running: Config.ready
+        repeat: false
+        onTriggered: {
+            Football.load()
+            Updates.load()
+            LyricsService.restartLyrics()
+        }
     }
     
     PanelFamilyLoader {

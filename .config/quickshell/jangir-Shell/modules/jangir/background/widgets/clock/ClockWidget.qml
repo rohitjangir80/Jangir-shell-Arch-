@@ -34,8 +34,10 @@ AbstractBackgroundWidget {
     }
     property bool wallpaperSafetyTriggered: false
     property color sampledInk: "#fffaf7"
+    readonly property string vesperOverride: GlobalStates.screenLocked ? Config.options.lock.clockColor
+        : configEntry.vesperAuto ? "" : configEntry.vesperColor
     readonly property string vesperImage: root.wallpaperPath
-    readonly property var sampleArgs: clockStyle === "vesper" && (configEntry.vesperAuto || !configEntry.vesperColor) &&
+    readonly property var sampleArgs: clockStyle === "vesper" && !vesperOverride &&
         !wallpaperSafetyTriggered && vesperImage && width > 0 && height > 0 && screenWidth > 0 && screenHeight > 0
         ? [vesperImage, screenWidth, screenHeight, Math.round(x), Math.round(y), Math.round(width), Math.round(height)] : []
     onSampleArgsChanged: sampleDelay.restart()
@@ -63,7 +65,7 @@ AbstractBackgroundWidget {
     needsColText: clockStyle === "daily"
     draggable: placementStrategy === "free" && !Config.options.background.widgetsLocked && !forceCenter
     visibleWhenLocked: !Config.options.lock.centerClock || Config.options.lock.showWidgets
-    readonly property real clockX: forceCenter ? Math.max(0,(screenWidth-width)/2) : targetX
+    readonly property real clockX: forceCenter || clockStyle === "vesper" ? Math.max(0,(screenWidth-width)/2) : targetX
     readonly property real clockY: forceCenter ? Math.max(0,(screenHeight-height)/2) : targetY
     x: clockX
     y: clockY
@@ -88,7 +90,7 @@ AbstractBackgroundWidget {
             fade: false
             sourceComponent: StudioClock {
                 style: root.clockStyle
-                vesperInk: root.configEntry.vesperAuto ? root.sampledInk : root.configEntry.vesperColor || root.sampledInk
+                vesperInk: root.vesperOverride || root.sampledInk
                 now: DateTime.clock.date
                 twelveHour: DateTime.use12HourFormat
             }

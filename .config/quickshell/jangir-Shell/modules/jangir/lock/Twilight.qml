@@ -1,5 +1,6 @@
 pragma ComponentBehavior: Bound
 import QtQuick
+import qs.modules.common
 import Quickshell
 import Qt5Compat.GraphicalEffects
 
@@ -40,6 +41,7 @@ Rectangle {
     readonly property color accent: Qt.hsla(hue, seed.hslSaturation * 0.65 + 0.2, 0.82, 1)
     readonly property color base: Qt.hsla(hue, seed.hslSaturation * 0.45, 0.09, 1)
     readonly property color pearl: Qt.hsla(hue, 0.4, 0.96, 1)
+    readonly property color clockInk: Config.options.lock.clockColor || pearl
     color: base
     FontLoader {
         id: weekdayFont
@@ -101,21 +103,21 @@ Rectangle {
                 font.family: weekdayFont.name
                 font.weight: Font.Normal
                 font.pixelSize: 78
-                color: sky.pearl
+                color: sky.clockInk
             }
             LockLabel {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: sky.today.toLocaleDateString(Qt.locale("en_US"), "MMMM d, yyyy").toUpperCase()
                 font.pixelSize: 21
                 font.letterSpacing: 4
-                color: sky.accent
+                color: Config.options.lock.clockColor || sky.accent
             }
             LockLabel {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: sky.timeLabel
                 font.pixelSize: 32
                 font.letterSpacing: 2
-                color: sky.pearl
+                color: sky.clockInk
             }
         }
         LockLabel {

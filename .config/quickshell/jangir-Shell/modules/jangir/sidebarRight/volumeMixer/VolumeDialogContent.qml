@@ -10,12 +10,15 @@ import Quickshell.Services.Pipewire
 ColumnLayout {
     id: root
     required property bool isSink
+    property bool islandDialog: false
+    readonly property real listHeight: streams.contentHeight
     readonly property list<var> appPwNodes: isSink ? Audio.outputAppNodes : Audio.inputAppNodes
     readonly property list<var> devices: isSink ? Audio.outputDevices : Audio.inputDevices
     readonly property bool hasApps: appPwNodes.length > 0
     spacing: 16
 
     DialogSectionListView {
+        id: streams
         Layout.fillHeight: true
         topMargin: 14
 
@@ -23,6 +26,7 @@ ColumnLayout {
             values: root.appPwNodes
         }
         delegate: VolumeMixerEntry {
+            islandDialog: root.islandDialog
             anchors {
                 left: parent?.left
                 right: parent?.right

@@ -17,10 +17,10 @@ DashboardCard {
     readonly property var control: override ?? SettingsQuickControls.controls[controlKey] ?? null
     readonly property var currentValue: control ? control.get() : null
 
-    readonly property bool vesper: controlKey === "desktop:Vesper color"
+    readonly property bool clockPicker: controlKey === "desktop:Vesper color" || controlKey === "interface:Lock clock color"
     ColorDialog {
         id: picker
-        title: "Vesper color"
+        title: root.title
         onAccepted: root.control.set(selectedColor.toString())
     }
     tint: Appearance.colors.colLayer1
@@ -54,11 +54,11 @@ DashboardCard {
             }
             RippleButton {
                 id: colorButton
-                visible: root.vesper
+                visible: root.clockPicker
                 implicitWidth: 36; implicitHeight: 36; buttonRadius: 18
-                colBackground: root.vesper ? (root.currentValue || "#fffaf7") : "transparent"
+                colBackground: root.clockPicker ? (root.currentValue || "#fffaf7") : "transparent"
                 contentItem: MaterialSymbol { text: "colorize"; iconSize: 19; color: colorButton.colBackground.hslLightness > 0.5 ? "black" : "white"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                downAction: () => { picker.selectedColor = Config.options.background.widgets.clock.vesperColor || "#fffaf7"; picker.open() }
+                downAction: () => { picker.selectedColor = root.currentValue || (root.controlKey === "desktop:Vesper color" && Config.options.background.widgets.clock.vesperColor) || "#fffaf7"; picker.open() }
             }
         }
 
@@ -69,7 +69,7 @@ DashboardCard {
             spacing: 8
 
             Text {
-                visible: root.vesper
+                visible: root.clockPicker
                 text: root.currentValue ? "Auto" : "✓ Auto"; color: Appearance.colors.colPrimary
                 TapHandler { onTapped: root.control.set("") }
                 HoverHandler { cursorShape: Qt.PointingHandCursor }
@@ -82,8 +82,8 @@ DashboardCard {
                 delegate: DashboardSwatchDot {
                     required property var modelData
 
-                    visible: !root.vesper || modelData.value !== ""
-                    implicitWidth: root.vesper ? Math.min(38,Math.max(24,(root.width-140)/6)) : 40
+                    visible: !root.clockPicker || modelData.value !== ""
+                    implicitWidth: root.clockPicker ? Math.min(38,Math.max(24,(root.width-140)/6)) : 40
                     swatchColor: modelData.color
                     selected: root.currentValue === modelData.value
                     ringColor: Appearance.colors.colOnLayer1

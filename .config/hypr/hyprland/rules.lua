@@ -8,7 +8,7 @@ hl.window_rule({
     match = { class = "^(qalculate-gtk|qalculate-qt)$" },
     float = true,
     center = true,
-    size = "540 440",
+    size = "620 490",
     rounding = 20,
     border_size = 2,
 })

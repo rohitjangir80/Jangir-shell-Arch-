@@ -11,6 +11,11 @@ Rectangle {
     property bool show: false
     default property alias data: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
+    property bool resizeWhileOpen: false
+    onBackgroundHeightChanged: {
+        if (resizeWhileOpen && show)
+            dialogBackground.implicitHeight = backgroundHeight
+    }
     property real backgroundWidth: 350
     property color cardAccent: "transparent"
     property real cardRadius: Appearance.rounding.large

@@ -14,10 +14,17 @@ hl.bind("SUPER + ALT + B", hl.dsp.exec_cmd("$HOME/.local/bin/battery-panel"), {d
 hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("$HOME/.local/bin/cinejoy-panel"), {description = "App: Cinejoy"})
 hl.bind("SUPER + SHIFT + A", hl.dsp.exec_cmd("gtk-launch bitchord"), {description = "App: BitChord"})
 
--- ASUS touchpad key
+-- Resolve the built-in touchpad on demand, including after hotplug.
 local touchpadEnabled = true
 hl.bind("XF86TouchpadToggle", function()
+    local devices = io.popen([[hyprctl devices -j | jq -r 'first(.mice[] | select(.name | test("touchpad"; "i")) | .name) // empty']])
+    if not devices then return end
+    local name = devices:read("*l")
+    devices:close()
+    if not name or name == "" then return end
     touchpadEnabled = not touchpadEnabled
-    hl.device({ name = "asuf1204:00-2808:0202-touchpad", enabled = touchpadEnabled })
+    hl.device({ name = name, enabled = touchpadEnabled })
     hl.exec_cmd("notify-send -t 1400 'Touchpad " .. (touchpadEnabled and "enabled" or "disabled") .. "'")
 end, { description = "Toggle built-in touchpad" })
+
+hl.bind("SUPER + O", hl.dsp.exec_cmd("$HOME/.config/hypr/custom/scripts/toggle-btop"), { description = "System: Toggle Iris btop panel" })

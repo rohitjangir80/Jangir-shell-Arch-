@@ -33,7 +33,7 @@ Scope {
 
     PanelLoader { component: Lock {} }
     PanelLoader { component: MediaControls {} }
-    PanelLoader { component: NotificationPopup {} }
+    PanelLoader { extraCondition: !GlobalStates.islandNotifications; component: NotificationPopup {} }
     PanelLoader { component: OnScreenDisplay {} }
     PanelLoader { component: OnScreenKeyboard {} }
     PanelLoader { component: Overlay {} }

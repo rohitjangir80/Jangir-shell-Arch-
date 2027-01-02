@@ -25,9 +25,11 @@ import qs.modules.jangir.sidebarRight.iconPicker
 Item {
     id: root
     property bool islandControls: false
-    readonly property string arrangement: islandControls && !editMode ? Config.options.island.panelLayout : "custom"
-    readonly property bool split: arrangement === "split" && sidebarWidth >= 520 &&
-        Config.options.sidebar.quickSliders.enable && Config.options.sidebar.quickToggles.style === "android"
+    property real entrance: 1
+    readonly property string arrangement: islandControls && !editMode && ["keycaps", "ribbon", "console"].includes(Config.options.island.panelLayout)
+        ? Config.options.island.panelLayout : "custom"
+    readonly property bool styledPanel: arrangement !== "custom"
+    readonly property bool split: arrangement === "console" && sidebarWidth >= 520 && Config.options.sidebar.quickSliders.enable
     property int sidebarWidth: Appearance.sizes.sidebarWidth
     property int sidebarPadding: 10
     property bool showAudioOutputDialog: false
@@ -35,6 +37,9 @@ Item {
     property bool showBluetoothDialog: false
     property bool showNightLightDialog: false
     property bool showWifiDialog: false
+    readonly property real dialogHeight: Math.max(0, ...[wifiLoader, bluetoothLoader, vpnLoader,
+        outputLoader, inputLoader, nightLoader, iconLoader].map(loader =>
+            loader.shown ? (loader.item?.backgroundHeight ?? 280) + 20 : 0))
     property bool showVpnDialog: false
     property bool editMode: false
     property string editTab: Config.options.sidebar.quickToggles.style === "android" ? "toggles" : "layout"
@@ -165,10 +170,9 @@ Item {
     readonly property var defaultSectionOrder: ["banner", "quickToggles", "sliders"]
     readonly property var sectionOrder: {
         if (split) return ["banner", "split"]
-        if (arrangement === "dock") return ["sliders", "quickToggles", "banner"]
-        if (arrangement === "duo") return ["quickToggles", "sliders", "banner"]
-        if (arrangement === "list") return ["banner", "sliders", "quickToggles"]
-        if (arrangement === "mosaic" || arrangement === "split") return ["banner", "quickToggles", "sliders"]
+        if (arrangement === "keycaps") return ["quickToggles", "sliders", "banner"]
+        if (arrangement === "ribbon") return ["sliders", "banner", "quickToggles"]
+        if (arrangement === "console") return ["banner", "quickToggles", "sliders"]
         const saved = Array.from(Config.options.sidebar.sectionOrder).filter(key => defaultSectionOrder.includes(key))
         const unique = saved.filter((key, i) => saved.indexOf(key) === i)
         return unique.concat(defaultSectionOrder.filter(key => !unique.includes(key)))
@@ -180,6 +184,7 @@ Item {
             implicitHeight: Math.max(levels.implicitHeight, switches.implicitHeight)
             QuickSliders {
                 id: levels
+                arrangement: root.arrangement
                 width: Math.floor(parent.width * 0.46)
                 anchors.verticalCenter: parent.verticalCenter
             }
@@ -221,7 +226,7 @@ Item {
                 id: classicLoader
                 anchors.left: parent.left
                 anchors.right: parent.right
-                active: Config.options.sidebar.quickToggles.style === "classic"
+                active: !root.styledPanel && Config.options.sidebar.quickToggles.style === "classic"
                 sourceComponent: ClassicQuickPanel {}
             }
 
@@ -229,9 +234,10 @@ Item {
                 id: androidLoader
                 anchors.left: parent.left
                 anchors.right: parent.right
-                active: Config.options.sidebar.quickToggles.style === "android"
+                active: root.styledPanel || Config.options.sidebar.quickToggles.style === "android"
                 sourceComponent: AndroidQuickPanel {
                     arrangement: root.arrangement
+                    entrance: root.entrance
                     editMode: root.editMode && root.editTab === "toggles"
                 }
             }
@@ -262,7 +268,7 @@ Item {
         id: slidersSection
         Loader {
             active: root.sectionActive("sliders")
-            sourceComponent: QuickSliders {}
+            sourceComponent: QuickSliders { arrangement: root.arrangement }
         }
     }
 
@@ -296,6 +302,7 @@ Item {
     }
 
     ToggleDialog {
+        id: outputLoader
         shownPropertyString: "showAudioOutputDialog"
         dialog: VolumeDialog {
             isSink: true
@@ -303,6 +310,7 @@ Item {
     }
 
     ToggleDialog {
+        id: inputLoader
         shownPropertyString: "showAudioInputDialog"
         dialog: VolumeDialog {
             isSink: false
@@ -310,6 +318,7 @@ Item {
     }
 
     ToggleDialog {
+        id: bluetoothLoader
         shownPropertyString: "showBluetoothDialog"
         dialog: BluetoothDialog {}
         onShownChanged: {
@@ -325,11 +334,13 @@ Item {
     }
 
     ToggleDialog {
+        id: nightLoader
         shownPropertyString: "showNightLightDialog"
         dialog: NightLightDialog {}
     }
 
     ToggleDialog {
+        id: wifiLoader
         shownPropertyString: "showWifiDialog"
         dialog: WifiDialog {}
         onShownChanged: {
@@ -340,12 +351,14 @@ Item {
     }
 
     ToggleDialog {
+        id: vpnLoader
         shownPropertyString: "showVpnDialog"
         dialog: VpnDialog {}
         onShownChanged: if (shown) Vpn.refresh()
     }
 
     ToggleDialog {
+        id: iconLoader
         shownPropertyString: "showIconPickerDialog"
         dialog: IconPickerDialog {}
     }

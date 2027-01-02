@@ -264,6 +264,7 @@ Singleton {
 
             property JsonObject settings: JsonObject {
                 property string panelTheme: "Iris"
+                property string sessionStyle: "grid"
                 property string cardMotion: "Rise"
                 property string style: "default" // default - minimal - dashboard
                 property real borderSize: 1
@@ -569,22 +570,32 @@ Singleton {
 
             property JsonObject island: JsonObject {
                 property bool orbitGlow: true
+                property string edgeAnimation: "orbit"
+                property string transitionStyle: "morph"
                 property bool animatedDots: true
+                property string railMotion: "stream"
                 property bool autoHide: true
                 property bool enabled: true
                 property bool bottom: false
                 property bool reserve: true
                 property bool translucent: true
                 property bool visualizer: true
-                property string style: "prism_blade"
+                property string style: "aurora_glass"
                 property string panelStyle: "follow"
-                property string panelLayout: "split"
+                property string volumeStyle: "wave"
+                property string brightnessStyle: "dial"
+                property string notificationLocation: "island"
+                property string notificationStyle: "ticket"
+                property string panelLayout: "custom"
+                property string panelBorder: "silk"
+                property string wifiStyle: "cards"
                 property int motionDuration: 170
                 property real motionX1: 1/3
                 property real motionY1: 1
                 property real motionX2: 2/3
                 property real motionY2: 1
-                property bool panelWallpaperColors: false
+                property int panelTransparency: 24
+                property bool panelBlur: true
             }
             property JsonObject bar: JsonObject {
                 property JsonObject autoHide: JsonObject {
@@ -827,6 +838,7 @@ Singleton {
                     property int size: 20
                 }
                 property bool centerClock: true
+                property string clockColor: ""
                 property bool showLockedText: true
                 property JsonObject security: JsonObject {
                     property bool unlockKeyring: true
@@ -869,6 +881,9 @@ Singleton {
             }
 
             property JsonObject overview: JsonObject {
+                property bool atlasLocked: false
+                property real atlasX: 0.5
+                property real atlasY: 0.5
                 property bool enable: true
                 property string style: "default"
                 property real scale: 0.18 // Relative to screen size
@@ -920,9 +935,17 @@ Singleton {
             }
 
             property JsonObject search: JsonObject {
+                property string launcherPosition: "auto"
+                property bool launcherLocked: false
+                property real launcherX: 0.25
+                property real launcherY: 0.2
                 property string launcherStyle: "grid"
                 property string launcherMotion: "bloom"
-                property string clipboardStyle: "journal"
+                property string clipboardPosition: "auto"
+                property bool clipboardLocked: false
+                property real clipboardX: 0.25
+                property real clipboardY: 0.2
+                property string clipboardStyle: "spotlight"
                 property string clipboardMotion: "fold"
                 property int nonAppResultDelay: 30 // This prevents lagging when typing
                 property string engineBaseUrl: "https://www.google.com/search?q="
@@ -966,6 +989,12 @@ Singleton {
                 property bool keepRightSidebarLoaded: true
                 property string leftLastPage: "home"
                 property bool leftRememberPage: true
+                property string musicMotion: "unfold"
+                property string musicStyle: "vinyl"
+                property string musicBars: "Bars"
+                property bool musicArtMotion: true
+                property bool musicStars: true
+                property bool musicLocked: false
                 property real musicX: -1
                 property real musicY: -1
                 property JsonObject translator: JsonObject {
@@ -1026,6 +1055,7 @@ Singleton {
                         property list<var> toggles: [
                             { "size": 2, "type": "network" },
                             { "size": 2, "type": "bluetooth"  },
+                            { "size": 1, "type": "cloudflareWarp" },
                             { "size": 1, "type": "idleInhibitor" },
                             { "size": 1, "type": "mic" },
                             { "size": 2, "type": "audio" },

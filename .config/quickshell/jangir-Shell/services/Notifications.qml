@@ -81,7 +81,8 @@ Singleton {
     property bool silent: false
     property int unread: 0
     property var filePath: Directories.notificationsPath
-    property list<Notif> list: []
+    // Inline QML types get a new type ID on shell reload.
+    property list<QtObject> list: []
     property var popupList: list.filter((notif) => notif?.popup);
     property bool popupInhibited: (GlobalStates?.viewingNotifications ?? false) || silent
     property var latestTimeForApp: ({})
@@ -307,10 +308,7 @@ Singleton {
                 root.idOffset = maxId
                 root.initDone()
             } catch (e) {
-                console.error("[Notifications] Failed to parse notifications file, resetting:", e)
-                root.list = []
-                notifFileView.setText(stringifyList(root.list))
-                root.idOffset = 0
+                console.error("[Notifications] Could not restore notification history:", e)
                 root.initDone()
             }
         }

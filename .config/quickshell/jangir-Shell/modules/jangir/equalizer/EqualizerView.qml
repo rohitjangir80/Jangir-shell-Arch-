@@ -509,28 +509,14 @@ Item {
         onTriggered: root.player.positionChanged()
     }
 
-    // Collapses the dim slider back to its icon whenever the popup closes -
-    // whether via the header close button or the click-outside/Escape
-    // dismiss path in EqualizerPopup.qml, which only ever flips
-    // GlobalStates.equalizerOpen and never calls closeRequested. Watching
-    // the shared state here is what catches that second path too.
+    // Persist the final edit even when the panel closes during the debounce.
+    // Keep the working mix separate from the user's named EasyEffects preset.
     Connections {
         target: GlobalStates
-        function onEqualizerOpenChanged() {
-            if (!GlobalStates.equalizerOpen) {
+        function onSidebarLeftOpenChanged() {
+            if (!GlobalStates.sidebarLeftOpen) {
                 root.dimExpanded = false
-                // Closing without an explicit Save should discard whatever's
-                // been previewing, not commit it - that's the whole point of
-                // splitting preview from Save (see setBand/setPreamp above).
-                // Stop any debounce still waiting to fire (no point previewing
-                // a value we're about to throw away) and tell the backend to
-                // revert: pulls the sliders' next-open values back out of the
-                // real saved preset and reloads that live, discarding the
-                // scratch preview - see revert_preview() in equalizer.sh.
-                if (root.pending) {
-                    liveApplyTimer.stop()
-                    Quickshell.execDetached(["bash", Directories.eqScriptPath, Directories.eqStateDir, "revert_preview"])
-                }
+                if (liveApplyTimer.running) root.previewChanges()
             }
         }
     }
